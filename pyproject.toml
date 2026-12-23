@@ -40,7 +40,7 @@ textdistance = "4.2.1"
 xlsxwriter = "3.0.2"
 webcolors = "1.11.1"
 requests = "2.31.0"
-verovio = "5.5.0"
+verovio = ">=5.5.0"
 joblib = "^1.5.2"
 
 

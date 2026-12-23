@@ -1,4 +1,5 @@
 from .main_objs import *
+from .main_objs import _decode_score_bytes  # private, so not covered by *
 from .test_constants import *
 
 
@@ -158,6 +159,29 @@ def test_key_signatures_and_detail_index_key_sig_flag():
     # convention as its existing t_sig/measure columns.
     key_sig_values = indexed.index.get_level_values('KeySig')
     assert set(key_sig_values) == {1.0}
+
+
+def _one_note_score():
+    score = stream.Score()
+    part = stream.Part()
+    part.append(note.Note('C4', quarterLength=4))
+    score.insert(0, part)
+    score.metadata = metadata.Metadata()
+    return score
+
+
+def test_date_read_from_date_created():
+    # music21 v8+ keeps the date in dateCreated; it used to be ignored because the
+    # check looked at metadata.date instead
+    score = _one_note_score()
+    score.metadata.dateCreated = '1621'
+    piece = ImportedPiece(score, 'date_created_test')
+    assert piece.metadata['date'] == 1621
+
+
+def test_date_none_when_score_has_no_date():
+    piece = ImportedPiece(_one_note_score(), 'no_date_test')
+    assert piece.metadata['date'] is None
 
 
 def test_get_semi_flat_parts_name():
@@ -371,3 +395,133 @@ def test_rest_to_rest_ngrams_and_durations():
     mel_durs = model.durations(df=mel, n=-1, mask_df=mel_ngrams)
     assert (mel_ngrams.notna() == mel_durs.reindex_like(mel_ngrams).notna()).all().all()
     assert (mel_durs.stack().dropna() > 0).all()
+
+
+# ---- File encodings (UTF-8, UTF-8 with BOM, UTF-16, Windows-1252) ----
+# Files saved on Windows often arrive as UTF-16 or with a byte order mark, which
+# importScore used to reject. The metadata uses accented letters so that a wrong
+# decoding shows up as garbled text, not just as a failed import.
+
+_ENCODING_MEI = '''<?xml version="1.0" encoding="UTF-8"?>
+<mei xmlns="http://www.music-encoding.org/ns/mei" meiversion="4.0.1">
+  <meiHead>
+    <fileDesc>
+      <titleStmt>
+        <title>Missa Kraków</title>
+        <respStmt><persName role="composer">Józef Bischöf</persName></respStmt>
+      </titleStmt>
+      <pubStmt/>
+    </fileDesc>
+  </meiHead>
+  <music><body><mdiv><score>
+    <scoreDef><staffGrp>
+      <staffDef n="1" lines="5" clef.shape="G" clef.line="2" meter.count="4" meter.unit="4"><label>Cantus</label></staffDef>
+      <staffDef n="2" lines="5" clef.shape="F" clef.line="4" meter.count="4" meter.unit="4"><label>Bassus</label></staffDef>
+    </staffGrp></scoreDef>
+    <section>
+      <measure n="1">
+        <staff n="1"><layer n="1">
+          <note pname="c" oct="5" dur="2"><verse n="1"><syl>Kyrié</syl></verse></note>
+          <note pname="d" oct="5" dur="2"/>
+        </layer></staff>
+        <staff n="2"><layer n="1"><note pname="c" oct="3" dur="1"/></layer></staff>
+      </measure>
+      <measure n="2">
+        <staff n="1"><layer n="1"><note pname="e" oct="5" dur="1"/></layer></staff>
+        <staff n="2"><layer n="1">
+          <note pname="g" oct="3" dur="2"/><note pname="a" oct="3" dur="2"/>
+        </layer></staff>
+      </measure>
+    </section>
+  </score></mdiv></body></music>
+</mei>
+'''
+
+_DECLARATION = re.compile(r'encoding="[^"]*"')
+
+
+def _encoding_variants(text):
+    """The same document as bytes in each encoding a Windows user might send."""
+    utf16 = _DECLARATION.sub('encoding="UTF-16"', text, count=1)
+    return {
+        'utf8': text.encode('utf-8'),
+        'utf8_bom': codecs.BOM_UTF8 + text.encode('utf-8'),
+        'utf16le_bom': codecs.BOM_UTF16_LE + utf16.encode('utf-16-le'),
+        'utf16be_bom': codecs.BOM_UTF16_BE + utf16.encode('utf-16-be'),
+        'utf16le_nobom': utf16.encode('utf-16-le'),
+        # cp1252 bytes still labelled UTF-8: the usual result of re-saving on Windows
+        'cp1252_stale_declaration': text.encode('cp1252'),
+        'cp1252_declared': _DECLARATION.sub('encoding="windows-1252"', text, count=1).encode('cp1252'),
+    }
+
+
+def test_decode_score_bytes_handles_each_encoding(capsys):
+    text = _ENCODING_MEI
+    for label, data in _encoding_variants(text).items():
+        decoded = _decode_score_bytes(data, label)
+        assert '﻿' not in decoded, label
+        assert 'Missa Kraków' in decoded and 'Józef Bischöf' in decoded, label
+    printed = capsys.readouterr().out
+    # only the cp1252 file mislabelled as UTF-8 gets the warning
+    assert printed.count('is not UTF-8') == 1
+    assert 'cp1252_stale_declaration' in printed
+
+
+def test_decode_score_bytes_utf16_keeps_symbols_outside_cp1252():
+    text = '<?xml version="1.0" encoding="UTF-16"?><mei><f>♯ ♭ ♮</f></mei>'
+    assert _decode_score_bytes(codecs.BOM_UTF16_LE + text.encode('utf-16-le')) == text
+    assert _decode_score_bytes(text.encode('utf-16-be')) == text
+
+
+def test_decode_score_bytes_ignores_stale_utf16_declaration():
+    # a file re-saved as UTF-8 that still says UTF-16 is read as UTF-8
+    text = '<?xml version="1.0" encoding="UTF-16"?><mei><title>Kraków</title></mei>'
+    assert _decode_score_bytes(text.encode('utf-8')) == text
+
+
+def test_import_mei_in_each_encoding(tmp_path):
+    import verovio
+    toolkit = verovio.toolkit()
+    baseline = None
+    for label, data in _encoding_variants(_ENCODING_MEI).items():
+        path = tmp_path / f'encoding_{label}.mei'
+        path.write_bytes(data)
+        piece = importScore(str(path))
+        assert piece is not None, label
+        assert piece.metadata['title'] == 'Missa Kraków', label
+        assert piece.metadata['composer'] == 'Józef Bischöf', label
+        notes = piece.notes()
+        if baseline is None:
+            baseline = notes
+        pd.testing.assert_frame_equal(notes, baseline)
+        mei_string = piece.analyses['MEIString']
+        assert 'Kyrié' in mei_string and '﻿' not in mei_string, label
+        assert toolkit.loadData(mei_string), label
+
+
+def test_import_musicxml_in_each_encoding(tmp_path):
+    score = stream.Score()
+    score.metadata = metadata.Metadata(title='Missa Kraków', composer='Józef Bischöf')
+    for pitches in (['C5', 'D5', 'E5'], ['C3', 'G3', 'A3']):
+        part = stream.Part()
+        for p in pitches:
+            part.append(note.Note(p, quarterLength=2))
+        score.insert(0, part)
+    written = score.write('musicxml', fp=str(tmp_path / 'source.musicxml'))
+    text = open(written, encoding='utf-8').read()
+
+    baseline = None
+    for label, data in _encoding_variants(text).items():
+        path = tmp_path / f'encoding_{label}.musicxml'
+        path.write_bytes(data)
+        piece = importScore(str(path))
+        assert piece is not None, label
+        # metadata.title is not checked: music21 does not pass the MusicXML title
+        # through to ImportedPiece, so it falls back to the path whatever the encoding
+        text_read = piece.analyses['MEIString']
+        assert 'Missa Kraków' in text_read and 'Józef Bischöf' in text_read, label
+        assert '﻿' not in text_read, label
+        notes = piece.notes()
+        if baseline is None:
+            baseline = notes
+        pd.testing.assert_frame_equal(notes, baseline)

@@ -5,6 +5,7 @@ from pathlib import Path
 import pandas as pd
 import numpy as np
 import xml.etree.ElementTree as ET
+import codecs
 from itertools import combinations
 from itertools import combinations_with_replacement as cwr
 from more_itertools import consecutive_groups
@@ -54,7 +55,59 @@ suppliedPattern = re.compile(r"<supplied.*?(<accid.*?\/>).*?<\/supplied>", flags
 datePattern = re.compile(r'date isodate="(1\d*)')
 
 accepted_filetypes = ('mei', 'mid', 'midi', 'abc', 'xml', 'musicxml')
+# score files read and decoded here (rather than by music21) so that UTF-16,
+# BOMs and Windows-1252 are handled; see _decode_score_bytes
+text_filetypes = ('mei', 'xml', 'musicxml')
 pathDict = {}
+
+# Byte order marks, longest first: the UTF-32 LE mark begins with the UTF-16 LE one.
+_BOMS = ((codecs.BOM_UTF32_LE, 'utf-32-le'), (codecs.BOM_UTF32_BE, 'utf-32-be'),
+         (codecs.BOM_UTF8, 'utf-8'),
+         (codecs.BOM_UTF16_LE, 'utf-16-le'), (codecs.BOM_UTF16_BE, 'utf-16-be'))
+_xmlDeclEncoding = re.compile(rb'^\s*<\?xml[^>]*?encoding\s*=\s*["\']([A-Za-z0-9._-]+)["\']')
+
+def _decode_score_bytes(data, source='this file'):
+    """
+    Return the text of an MEI or MusicXML file given as bytes, working out its
+    encoding (files saved on Windows are often UTF-16 or UTF-8 with a byte
+    order mark, or Windows-1252). In order: a byte order mark; UTF-16 without
+    one (the file starts with '<' and a zero byte); the encoding named in the
+    XML declaration; UTF-8; then Windows-1252 (cp1252), with a printed note
+    that the file is not UTF-8. Any byte order mark is removed from the text.
+    """
+    for bom, encoding in _BOMS:
+        if data.startswith(bom):
+            return data[len(bom):].decode(encoding).lstrip('﻿')
+    if data[:2] == b'<\x00':
+        return data.decode('utf-16-le').lstrip('﻿')
+    if data[:2] == b'\x00<':
+        return data.decode('utf-16-be').lstrip('﻿')
+    declared = _xmlDeclEncoding.match(data[:300])
+    if declared:
+        try:
+            encoding = codecs.lookup(declared.group(1).decode('ascii')).name
+        except LookupError:
+            encoding = None
+        # A UTF-16 or UTF-32 file would have been caught above, so a declaration
+        # naming one is out of date (the file was re-saved in another encoding).
+        if encoding and not encoding.startswith(('utf-8', 'utf-16', 'utf-32')):
+            try:
+                return data.decode(encoding).lstrip('﻿')
+            except UnicodeDecodeError:
+                pass
+    try:
+        return data.decode('utf-8').lstrip('﻿')
+    except UnicodeDecodeError:
+        pass
+    try:
+        text = data.decode('cp1252')
+        name = 'Windows-1252 (cp1252)'
+    except UnicodeDecodeError:  # bytes that cp1252 leaves undefined
+        text = data.decode('latin-1')
+        name = 'Latin-1'
+    print('Note: {} is not UTF-8, so it was read as {}. Check accented letters '
+          'and symbols in titles and lyrics.'.format(str(source)[:180], name))
+    return text.lstrip('﻿')
 
 _directedNameMemos = {}  
 def _directed_name_from_note_strings(note1, note2):
@@ -103,11 +156,16 @@ def importScore(path, recurse=False, verbose=False):
         print('Previously imported piece detected.')
     else:
         mei_doc = None
+        text = None          # the decoded score file, kept for Verovio rendering
+        parse_format = None  # None lets music21 work out the format itself
         if path.startswith('http'):
             if verbose:
                 print('Downloading remote score...')
             try:
-                to_import = httpx.get(path).text
+                # decode the bytes ourselves: httpx's .text assumes UTF-8 when
+                # the server names no charset, which garbles UTF-16 files
+                text = _decode_score_bytes(httpx.get(path).content, path)
+                to_import = text
                 mei_doc = ET.fromstring(to_import) if path.endswith('.mei') else None
             except:
                 print('Error downloading',  str(path) + ', please check',
@@ -117,18 +175,27 @@ def importScore(path, recurse=False, verbose=False):
             ending = path.rsplit('.', 1)[1]
             if ending not in accepted_filetypes:
                 return None
-            if path.endswith('.mei'):
+            if ending in text_filetypes:
                 try:
-                    with open(path, "r") as file:
-                        to_import = file.read()
+                    with open(path, 'rb') as file:
+                        text = _decode_score_bytes(file.read(), path)
+                except (OSError, UnicodeDecodeError) as err:
+                    print('Error reading {}'.format(path), err, sep='\n')
+                    return None
+                to_import = text
+                if ending == 'mei':
+                    try:
                         mei_doc = ET.fromstring(to_import)
-                except ET.ParseError as err:
-                    print('Error reading the mei file tree of {}'.format(path), err, sep='\n')
+                    except ET.ParseError as err:
+                        print('Error reading the mei file tree of {}'.format(path), err, sep='\n')
+                else:
+                    parse_format = 'musicxml'
             else:
                 to_import = path
         else: # `path` is actually the string of an entire piece, used for user-supplied piece in streamlit
-            to_import = path
-            if '<mei' in path[:1000]: # is an <mei> element in the beginning of the piece?
+            to_import = path.lstrip('﻿')  # a byte order mark stops music21 recognising the format
+            text = to_import
+            if '<mei' in to_import[:1000]: # is an <mei> element in the beginning of the piece?
                 try:
                     mei_doc = ET.fromstring(to_import)
                 except ET.ParseError as err:
@@ -139,8 +206,11 @@ def importScore(path, recurse=False, verbose=False):
                 _date = re.search(datePattern, to_import)
                 if _date:
                     date = int(_date.group(1))
-            score = converter.parse(to_import)
-            pathDict[path] = ImportedPiece(score, path, mei_doc, date)
+            score = converter.parse(to_import, format=parse_format)
+            piece = ImportedPiece(score, path, mei_doc, date)
+            if text is not None:  # so _getMEIString needn't read the file again
+                piece.analyses['MEIString'] = text
+            pathDict[path] = piece
             if verbose:
                 print("Successfully imported", path[:180])
         except:
@@ -243,9 +313,10 @@ class ImportedPiece:
         if not self.metadata['date']:
             if hasattr(self.score.metadata, 'date') and self.score.metadata.date is not None and self.score.metadata.date != 'None':
                 self.metadata['date'] = int(self.score.metadata.date[:4])
-            elif hasattr(self.score.metadata, 'dateCreated') and self.score.metadata.date is not None and self.score.metadata.dateCreated != 'None':
-            # music21 v8 replaced date with dateCreated and date will be removed in v10
-                self.metadata['date'] = int(self.score.metadata.dateCreated[:4])
+            elif hasattr(self.score.metadata, 'dateCreated') and self.score.metadata.dateCreated is not None and self.score.metadata.dateCreated != 'None':
+            # music21 v8 replaced date with dateCreated and date will be removed in v10;
+            # str() because dateCreated can be a music21 date object rather than text
+                self.metadata['date'] = int(str(self.score.metadata.dateCreated)[:4])
 
         self._intervalMethods = {
             # (quality, directed, compound):   function returning the specified type of interval
@@ -4174,13 +4245,14 @@ class ImportedPiece:
     def _getMEIString(self):
         """Return the text of the piece's score file (fetched once, then cached)."""
         if 'MEIString' not in self.analyses:
+            # importScore normally stores the text already; this is the fallback
             if self.path.startswith('http'):
-                text = httpx.get(self.path).text
+                text = _decode_score_bytes(httpx.get(self.path).content, self.path)
             elif os.path.isfile(self.path):
-                with open(self.path, 'r') as f:
-                    text = f.read()
+                with open(self.path, 'rb') as f:
+                    text = _decode_score_bytes(f.read(), self.path)
             else:   # the path is the score itself (e.g. a file uploaded to the app)
-                text = self.path
+                text = self.path.lstrip('﻿')
             self.analyses['MEIString'] = text
         return self.analyses['MEIString']
 

@@ -484,7 +484,8 @@ Here is a map for just one piece:
 ```python
 # import piece
 url = 'https://crimproject.org/mei/CRIM_Model_0019.mei' 
-model = importScore(url)
+piece = importScore(url)
+
 
 # settings:
 combineUnisons = True
@@ -493,18 +494,18 @@ compound = False
 ngram_length = 4
 
 
-# find entries for model
-nr = model.notes(combineUnisons=combineUnisons)
-mel = model.melodic(df=nr, kind=kind, compound=compound, unit=0, end=False)
-mod_mel_ngrams = model.ngrams(df=mel, n=ngram_length)
-mod_entry_ngrams = model.entries(df=mel, n=ngram_length, thematic=True, anywhere=True)
-mod_mel_ngrams_duration = model.durations(df=mel, n=ngram_length, mask_df=mod_entry_ngrams)
-mod_entries_stack = list(mod_entry_ngrams.stack().unique())
+# find entries for our piece
+nr = piece.notes(combineUnisons=combineUnisons)
+mel = piece.melodic(df=nr, kind=kind, compound=compound, unit=0, end=False)
+mel_ngrams = piece.ngrams(df=mel, n=ngram_length)
+entry_ngrams = piece.entries(df=mel, n=ngram_length, thematic=True, anywhere=True)
+mel_ngrams_duration = piece.durations(df=mel, n=ngram_length, mask_df=entry_ngrams)
+entries_stack = list(entry_ngrams.stack().unique())
 
-print(model.metadata)
+print(piece.metadata)
 
-display(viz.plot_ngrams_heatmap(mod_entry_ngrams, mod_mel_ngrams_duration, 
-                        selected_patterns=mod_entries_stack,
+display(viz.plot_ngrams_heatmap(entry_ngrams, mel_ngrams_duration, 
+                        selected_patterns=entries_stack,
                         voices=[]))
 ```
 

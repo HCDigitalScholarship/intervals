@@ -83,24 +83,25 @@ Returns:
 
 ### note_scaled
 
-Typical use: `corpus.note_scaled(combine_unisons_choice=True, combine_rests_choice=False, key_sig=False, include_final=False)`
+Typical use: `corpus.note_scaled(combine_unisons_choice=True, combine_rests_choice=False, include_rests=False, key_sig=False, include_final=False)`
 
-Counts the notes and rests in a corpus and gives each count as a proportion of the piece's total (the scaled count).
+Counts how often each pitch class occurs in each piece and gives each count as a proportion of the piece's total (the scaled count). It collects `piece.note_scaled()` for every piece. Where `note_weights` weights pitch classes by duration, `note_scaled` counts note attacks.
 
 Parameters:
 - `combine_unisons_choice` (bool): Whether to combine consecutive attacks on the same pitch (default: True)
 - `combine_rests_choice` (bool): Whether to combine consecutive rests (default: False)
+- `include_rests` (bool): Whether to count rests as a pitch class labeled `Rest` (default: False)
 - `key_sig` (bool): Whether to add a `KeySig` column (default: False)
 - `include_final` (bool): Whether to add a `Final` column (default: False)
 
 Returns:
-- `pd.DataFrame`: One row per note per piece, with `count`, `scaled_count`, `Composer`, and `Title` columns
+- `pd.DataFrame`: One row per pitch class per piece, with `PitchClass`, `Count` (number of notes), `Scaled` (proportion of the piece's notes), `Composer`, and `Title` columns, plus `Final` and/or `KeySig` if you ask for them. These are the same columns as `note_weights`, so the result also works with `radar_note_plot()`
 
 ### note_durs
 
 Typical use: `corpus.note_durs(pitch_class=True, aggregate=False, key_sig=False, include_final=True)`
 
-Calculates the durations of notes in a corpus.
+Calculates the durations of notes in a corpus. Runs `piece.note_durs()` on each piece (see [03_Durations](/tutorial/03_Durations.md)).
 
 Parameters:
 - `pitch_class` (bool): Whether to use pitch classes (octave removed) instead of full note names (default: True)
@@ -119,11 +120,11 @@ Calculates pitch-class weights by duration in a corpus. Notes are grouped by pit
 
 Parameters:
 - `include_rests` (bool): Whether to include rests in the pitch-class counts (default: True)
-- `key_sig` (bool): Whether to add a `key_sig` column (default: False)
-- `include_final` (bool): Whether to add a `final` column, with each piece's final as a pitch class, e.g. `G` (default: False)
+- `key_sig` (bool): Whether to add a `KeySig` column (default: False)
+- `include_final` (bool): Whether to add a `Final` column, with each piece's final as a pitch class, e.g. `G` (default: False)
 
 Returns:
-- `pd.DataFrame`: Columns `pitch_class`, `count` (total duration), `scaled` (proportion of total duration), `composer`, and `title` (plus `final` and/or `key_sig` if you ask for them)
+- `pd.DataFrame`: Columns `PitchClass`, `Count` (total duration), `Scaled` (proportion of total duration), `Composer`, and `Title` (plus `Final` and/or `KeySig` if you ask for them). These are the same columns as `note_scaled`
 
 ### mel
 

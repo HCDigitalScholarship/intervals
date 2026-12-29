@@ -5,9 +5,10 @@
 2. [`notes()` Parameters](#notes-parameters)
 3. [More About Measures, Beats, and Offsets: The `detailIndex()` Function](#more-about-measures-beats-and-offsets-the-detailindex-function)
 4. [Plots and Charts of Notes](#plots-and-charts-of-notes)
-5. [Notes in a Corpus](#notes-in-a-corpus)
-6. [Barcharts of Notes in a Corpus](#barcharts-of-notes-in-a-corpus)
-7. [Sections in this guide](#sections-in-this-guide)
+5. [Pitch Summaries for a Piece](#pitch-summaries-for-a-piece)
+6. [Notes in a Corpus](#notes-in-a-corpus)
+7. [Barcharts of Notes in a Corpus](#barcharts-of-notes-in-a-corpus)
+8. [Sections in this guide](#sections-in-this-guide)
 
 ## The `notes()` Function in Brief
 
@@ -221,6 +222,27 @@ fig.show()
 
 
 
+## Pitch Summaries for a Piece
+
+Three methods summarize the pitches in a piece as a long table, ready to filter, group, or chart:
+
+```python
+# How often each pitch class occurs (all voices together), as a count and a proportion
+piece.note_scaled(combine_unisons_choice=True, combine_rests_choice=False, include_rests=False, key_sig=False, include_final=False)
+
+# How long each pitch class sounds (all voices together), as a duration and a proportion
+piece.note_weights(include_rests=True, key_sig=False, include_final=False)
+
+# The duration of every note in every voice, or the total for each pitch in each voice
+# (see 03_Durations for more detail)
+piece.note_durs(pitch_class=True, aggregate=False, key_sig=False, include_final=True)
+```
+
+`note_scaled()` and `note_weights()` return the same columns: `PitchClass`, `Count`, `Scaled`, `Composer` and `Title`, plus `Final` and/or `KeySig` if you ask for them. The difference is in what is counted. In `note_scaled()`, each note counts once, however long it is. In `note_weights()`, each note counts by its duration, so a breve weighs four times as much as a minim. Both can be passed to `radar_note_plot()` (see [17_Visualizations_Summary](/tutorial/17_Visualizations_Summary.md)).
+
+Each of these has a corpus version with the same parameters and columns, as shown below.
+
+
 ## Notes in a Corpus
 
 The CRIM Intervals Corpus Tools (defined in `corpus_tools.py`) also has convenient methods for working with a collection of pieces.  For notes, these include:
@@ -230,11 +252,11 @@ The CRIM Intervals Corpus Tools (defined in `corpus_tools.py`) also has convenie
 corpus.notes(combine_unisons_choice=True, combine_rests_choice=False, key_sig=False, include_final=False)
 
 
-# Counts occurrences of notes and rests in a corpus, and reports them as percentages of the whole
-corpus.note_scaled(combine_unisons_choice=True, combine_rests_choice=False, key_sig=False, include_final=False)
+# Counts occurrences of each pitch class in a corpus, and reports them as proportions of each piece's total
+corpus.note_scaled(combine_unisons_choice=True, combine_rests_choice=False, include_rests=False, key_sig=False, include_final=False)
 
 
-# Calculates durations of notes in a corpus (see Durations.md for more detail)
+# Calculates durations of notes in a corpus (see 03_Durations for more detail)
 corpus.note_durs(pitch_class=True, aggregate=False, key_sig=False, include_final=True)
 
 

@@ -36,10 +36,12 @@ piece.ngrams(df=mel, n=4)                            # chain: 4-interval melodic
 | Notes and rests in each voice, with options to combine repeated notes or rests | `piece.notes(combineUnisons=, combineRests=)` | 02 |
 | Durations (quarter note = 1.0), including the length of each n-gram | `piece.durations(df=, n=, mask_df=)` | 03 |
 | Durational ratios between successive notes | `piece.durationalRatios()` | 03 |
+| Duration of every note by voice and pitch, or totals per pitch | `piece.note_durs()` | 03 |
 | Time signatures, measure numbers, barlines, beat strengths | `timeSignatures()`, `measures()`, `barlines()`, `beatStrengths()` | 04 |
 | Measure and beat labels (and more) for any result | `piece.detailIndex(df, ...)` | 05 |
 | Lyrics for every note, cleaned of punctuation if wanted | `piece.lyrics()` | 10 |
 | Time spent on each pitch class; the range of each voice | `piece.note_weights()`, `piece.voice_ranges()` | 13 |
+| How often, or how long, each pitch class occurs | `piece.note_scaled()`, `piece.note_weights()` | 02 |
 
 ## 3. Intervals and Sonorities
 

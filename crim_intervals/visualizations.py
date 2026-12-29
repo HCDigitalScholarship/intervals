@@ -1534,18 +1534,21 @@ def cadence_bar_chart(cadences, by='CadType', percent=True, groupby_column='Titl
 
 
 def radar_note_plot(weighted_notes_df, pitch_class_order='Fifths', exclude_rests=True,
-                    limit_to_active=True, color_grouping='title', chart_title=None):
+                    limit_to_active=True, color_grouping='Title', chart_title=None):
     """
-    Radar plot of how much of each piece's time is spent on each pitch class
-    (duration-weighted), one polygon per piece (or per composer, final, ...).
+    Radar plot of how much of each piece is spent on each pitch class, one
+    polygon per piece (or per composer, final, ...).
 
-    Works with `piece.note_weights()` or `corpus.note_weights()`.
+    Works with `piece.note_weights()` / `corpus.note_weights()` (weighted by
+    duration) or `piece.note_scaled()` / `corpus.note_scaled()` (counted by
+    number of notes).
 
     Parameters
     ----------
     weighted_notes_df : pandas.DataFrame
-        Output of ImportedPiece.note_weights or CorpusBase.note_weights
-        (columns 'pitch_class', 'count', 'scaled', 'composer', 'title', ...).
+        Output of note_weights or note_scaled (piece or corpus), with columns
+        'PitchClass', 'Count', 'Scaled', 'Composer', 'Title', ... The older
+        lower-case names ('pitch_class', 'count', ...) are also accepted.
     pitch_class_order : str or list, optional (default 'Fifths')
         Order of pitch classes around the circle: 'Fifths', 'Diatonic',
         'Chromatic' (see `sorting_lists.note_pitch_class_orders`), or your own
@@ -1556,9 +1559,9 @@ def radar_note_plot(weighted_notes_df, pitch_class_order='Fifths', exclude_rests
     limit_to_active : bool, optional (default True)
         If True, show only pitch classes that occur in the data. If False, show
         every pitch class in the ordering.
-    color_grouping : str, optional (default 'title')
-        One polygon per value of this column, e.g. 'title', 'composer' or
-        'final'. Durations are summed within each group.
+    color_grouping : str, optional (default 'Title')
+        One polygon per value of this column, e.g. 'Title', 'Composer' or
+        'Final' (case is ignored). Counts are summed within each group.
     chart_title : str, optional
         A default naming the piece (for a single piece) is used if omitted.
 
@@ -1569,19 +1572,27 @@ def radar_note_plot(weighted_notes_df, pitch_class_order='Fifths', exclude_rests
     Examples
     --------
     >>> radar_note_plot(piece.note_weights()).show()
-    >>> radar_note_plot(corpus.note_weights(include_final=True), color_grouping='final')
+    >>> radar_note_plot(corpus.note_weights(include_final=True), color_grouping='Final')
+    >>> radar_note_plot(corpus.note_scaled())
     """
     df = weighted_notes_df.copy()
-    df['pitch_class'] = df['pitch_class'].astype(str)
+    # accept the lower-case column names used before note_weights/note_scaled matched
+    legacy = {'pitch_class': 'PitchClass', 'count': 'Count', 'scaled': 'Scaled',
+              'composer': 'Composer', 'title': 'Title', 'final': 'Final', 'key_sig': 'KeySig'}
+    df = df.rename(columns={old: new for old, new in legacy.items()
+                            if old in df.columns and new not in df.columns})
+    df['PitchClass'] = df['PitchClass'].astype(str)
+    # note_scaled counts notes (integers); note_weights sums durations (floats)
+    by_count = pd.api.types.is_integer_dtype(df['Count'])
     if color_grouping not in df.columns:
-        # accept 'Title' for 'title', etc. (note_weights uses lower-case names)
+        # accept 'title' for 'Title', etc.
         matches = [c for c in df.columns if c.lower() == color_grouping.lower()]
         if not matches:
             raise ValueError(f"No '{color_grouping}' column; choose one of {list(df.columns)}")
         color_grouping = matches[0]
     if exclude_rests:
-        df = df[df['pitch_class'] != 'Rest']
-    df = df[df['count'] > 0]
+        df = df[df['PitchClass'] != 'Rest']
+    df = df[df['Count'] > 0]
     if df.empty:
         raise ValueError('No notes to plot.')
 
@@ -1589,41 +1600,43 @@ def radar_note_plot(weighted_notes_df, pitch_class_order='Fifths', exclude_rests
              else list(pitch_class_order))
     if not exclude_rests:
         order = order + ['Rest']
-    pcs = _ordered_with_extras(order, df['pitch_class'])
+    pcs = _ordered_with_extras(order, df['PitchClass'])
     if limit_to_active:
-        pcs = [p for p in pcs if p in set(df['pitch_class'])]
+        pcs = [p for p in pcs if p in set(df['PitchClass'])]
     groups = list(dict.fromkeys(df[color_grouping]))
 
-    # sum durations per group and pitch class, fill gaps with 0 so every
+    # sum counts per group and pitch class, fill gaps with 0 so every
     # polygon is complete, then take percentages within each group
-    grouped = df.groupby([color_grouping, 'pitch_class'])['count'].sum()
-    full = pd.MultiIndex.from_product([groups, pcs], names=[color_grouping, 'pitch_class'])
+    grouped = df.groupby([color_grouping, 'PitchClass'])['Count'].sum()
+    full = pd.MultiIndex.from_product([groups, pcs], names=[color_grouping, 'PitchClass'])
     grouped = grouped.reindex(full, fill_value=0).reset_index()
-    totals = grouped.groupby(color_grouping)['count'].transform('sum')
-    grouped['Percentage'] = (grouped['count'] / totals * 100).round(1)
+    totals = grouped.groupby(color_grouping)['Count'].transform('sum')
+    grouped['Percentage'] = (grouped['Count'] / totals * 100).round(1)
 
     if chart_title is None:
-        label = _piece_label(df, title_col='title', composer_col='composer')
-        chart_title = f'Weighted Pitch Classes in {label}' if label else 'Weighted Pitch Classes'
+        label = _piece_label(df, title_col='Title', composer_col='Composer')
+        kind = 'Pitch Classes by Number of Notes' if by_count else 'Weighted Pitch Classes'
+        chart_title = f'{kind} in {label}' if label else kind
     chart_title = _settings_title(chart_title, [
         (f'pitch-class order: {pitch_class_order}' if isinstance(pitch_class_order, str)
          else 'custom pitch-class order'),
         'rests excluded' if exclude_rests else 'rests included',
         'all pitch classes' if not limit_to_active else None,
         f'grouped by {color_grouping}' if color_grouping.lower() != 'title' else None,
-        _n_pieces(df, title_col='title')])
+        _n_pieces(df, title_col='Title')])
 
-    fig = px.line_polar(grouped, r='Percentage', theta='pitch_class', line_close=True,
+    fig = px.line_polar(grouped, r='Percentage', theta='PitchClass', line_close=True,
                         color=color_grouping, markers=True,
-                        hover_data={'count': ':.1f'},
-                        labels={'pitch_class': 'Pitch class', 'count': 'Duration (quarter notes)'},
+                        hover_data={'Count': ':d' if by_count else ':.1f'},
+                        labels={'PitchClass': 'Pitch class',
+                                'Count': 'Number of notes' if by_count else 'Duration (quarter notes)'},
                         color_discrete_sequence=contrasting_colors,
-                        category_orders={'pitch_class': pcs, color_grouping: groups})
+                        category_orders={'PitchClass': pcs, color_grouping: groups})
     fig.update_traces(fill='toself', line=dict(width=2), opacity=0.8)
     fig.update_layout(
         width=800, height=650,
         legend=dict(orientation='h', yanchor='top', y=-0.1, xanchor='center', x=0.5,
-                    title=dict(text=color_grouping.capitalize(), side='top', font_size=12),
+                    title=dict(text=color_grouping[:1].upper() + color_grouping[1:], side='top', font_size=12),
                     bordercolor='black', borderwidth=1, bgcolor='rgba(255,255,255,0.8)'),
         title=dict(text=chart_title, x=0.5),
         polar=dict(radialaxis=dict(visible=True, ticksuffix='%')),

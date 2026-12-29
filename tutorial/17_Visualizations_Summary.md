@@ -73,7 +73,7 @@ viz.cadence_radar(corpus.cadences())     # a corpus: one polygon per piece
 | `viz.cadence_radar` | `piece.cadences()` / `corpus.cadences()` | Share of cadences on each tone |
 | `viz.cadence_progress` | `piece.cadences()` / `corpus.cadences()` | Where each cadence falls in the piece, by tone and type |
 | `viz.cadence_bar_chart` | `piece.cadences()` / `corpus.cadences()` | Cadence types or tones, compared across pieces |
-| `viz.radar_note_plot` | `piece.note_weights()` / `corpus.note_weights()` | Share of time spent on each pitch class |
+| `viz.radar_note_plot` | `piece.note_weights()` / `corpus.note_weights()`, or `note_scaled()` | Share of time (or of notes) on each pitch class |
 | `viz.voice_range_chart` | `piece.voice_ranges()` / `corpus.voice_ranges()` | Range of each voice |
 | `viz.plot_species` | `piece.melodic_species()` / `corpus.melodic_species()` | Octave species articulated by melodic leaps |
 | `viz.plot_species_cadences` | `melodic_species()` **and** `cadences()` | Species and cadences on one timeline (a pair of panels per piece) |
@@ -736,12 +736,19 @@ weights = corpus.note_weights(include_final=True)
 viz.radar_note_plot(weights)
 ```
 
+To count notes instead of adding up their durations, pass `note_scaled()` instead. Each note then counts once, however long it lasts:
+
+```python
+counts = corpus.note_scaled(include_final=True)
+viz.radar_note_plot(counts)
+```
+
 ![Pitch class radar for a corpus](images/vis_note_radar_corpus.png)
 
 Options:
 
 * `pitch_class_order`: `'Fifths'` (default), `'Diatonic'`, `'Chromatic'`, or your own list.
-* `color_grouping='final'`: one polygon per final instead of per piece (this needs `include_final=True`, as above). `'composer'` also works.
+* `color_grouping='Final'`: one polygon per final instead of per piece (this needs `include_final=True`, as above). `'Composer'` also works.
 * `exclude_rests=False`: include rests as a slice of the piece.
 * `limit_to_active=False`: show every pitch class in the ordering, even those that never occur.
 

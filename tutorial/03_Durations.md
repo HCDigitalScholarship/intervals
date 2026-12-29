@@ -6,8 +6,9 @@
 3. [Selectively Finding Durations: The `mask_df` Parameter](#selectively-finding-durations-the-mask_df-parameter)
 4. [Durational Ratios](#durational-ratios)
 5. [Ngrams with Durations and Durational Ratios](#ngrams-with-durations-and-durational-ratios)
-6. [More About Measures, Beats, and Offsets: The `detailIndex()` Function](#more-about-measures-beats-and-offsets-the-detailindex-function)
-7. [Sections in this guide](#sections-in-this-guide)
+6. [How Long Each Pitch Sounds: The `note_durs()` Function](#how-long-each-pitch-sounds-the-note_durs-function)
+7. [More About Measures, Beats, and Offsets: The `detailIndex()` Function](#more-about-measures-beats-and-offsets-the-detailindex-function)
+8. [Sections in this guide](#sections-in-this-guide)
 
 ## The `durations()` Function in Brief
 
@@ -156,6 +157,47 @@ Note that if we begin be filling the na values with empty strings or some neutra
 
 
 ![alt text](images/dur_ngs.png)
+
+
+## How Long Each Pitch Sounds: The `note_durs()` Function
+
+`durations()` gives a table with one column per voice. `note_durs()` gives a long table instead: one row for each note or rest, naming the voice, the pitch, and how long it lasts. This makes it easy to filter, group, and chart durations by pitch.
+
+```python
+piece.note_durs(pitch_class=True, aggregate=False, key_sig=False, include_final=True)
+```
+
+| Composer      | Title          | Date | Voice | Notes | Durs | Final |
+|:--------------|:---------------|:-----|------:|:------|-----:|:------|
+| Johannes Lupi | Veni speciosam |      |     1 | G     |  4.0 | G     |
+| Johannes Lupi | Veni speciosam |      |     1 | D     |  6.0 | G     |
+| Johannes Lupi | Veni speciosam |      |     1 | C     |  2.0 | G     |
+| Johannes Lupi | Veni speciosam |      |     1 | D     |  2.0 | G     |
+
+Voices are numbered by staff, from `'1'` (the highest) down, so that results can be compared across pieces. Durations use the same scale as `durations()`: `1.0` is a quarter note.
+
+Parameters:
+
+* `pitch_class` (default `True`): show pitch classes (`D`, `B-`) instead of full note names with octave (`D4`, `B-3`). Rests are shown as `Rest` either way.
+* `aggregate` (default `False`): set to `True` to add up the durations, giving one row per voice and pitch, with the total time that pitch sounds in that voice.
+* `key_sig` (default `False`): add a `KeySig` column with the piece's key signature (`0` means no signature, `-1` one flat).
+* `include_final` (default `True`): add a `Final` column with the piece's final as a pitch class.
+
+For example, to find the pitches the top voice spends the most time on:
+
+```python
+totals = piece.note_durs(aggregate=True)
+totals[totals['Voice'] == '1'].sort_values('Durs', ascending=False).head(4)
+```
+
+| Composer      | Title          | Date | Voice | Notes | Final |  Durs |
+|:--------------|:---------------|:-----|------:|:------|:------|------:|
+| Johannes Lupi | Veni speciosam |      |     1 | D     | G     | 224.5 |
+| Johannes Lupi | Veni speciosam |      |     1 | G     | G     | 169.0 |
+| Johannes Lupi | Veni speciosam |      |     1 | A     | G     | 162.0 |
+| Johannes Lupi | Veni speciosam |      |     1 | Rest  | G     | 148.0 |
+
+`corpus.note_durs()` takes the same parameters and returns the same columns, with rows for every piece in the corpus (see [19_Corpus_Tools](/tutorial/19_Corpus_Tools.md)). To add up durations by pitch class across *all* voices, use `piece.note_weights()` instead (see [02_Notes_Rests](/tutorial/02_Notes_Rests.md)).
 
 
 ## More About Measures, Beats, and Offsets: The `detailIndex()` Function  

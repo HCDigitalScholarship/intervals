@@ -252,6 +252,32 @@ def get_settings(df):
     return dict(getattr(df, 'attrs', {}).get(SETTINGS_KEY, {}))
 
 
+def _pitch_class_table(piece, values, include_rests, key_sig, include_final):
+    """
+    Shared final steps of note_scaled and note_weights: turn `values` (a
+    Series of counts or durations indexed by pitch class) into one row per
+    pitch class with 'Count' and 'Scaled', in pitch-class order, plus the
+    piece's metadata (and 'Final'/'KeySig' if requested).
+    """
+    pc_order = pitch_class_order_with_rests if include_rests else pitch_class_order_no_rests
+    table = values.rename_axis('PitchClass').reset_index(name='Count')
+    total = table['Count'].sum()
+    table['Scaled'] = (table['Count'] / total).round(4) if total else 0.0
+    # pitch-class order, with any unexpected spellings kept at the end
+    rank = {pc: i for i, pc in enumerate(pc_order)}
+    table = (table.assign(_r=table['PitchClass'].map(lambda p: rank.get(p, len(rank))))
+                  .sort_values(['_r', 'PitchClass']).drop(columns='_r')
+                  .reset_index(drop=True))
+    table['Composer'] = piece.metadata['composer']
+    table['Title'] = piece.metadata['title']
+    if include_final:
+        table['Final'] = extract_letter(piece.final())
+    if key_sig:
+        ks = piece.keySignatures().iloc[:, 0].dropna()
+        table['KeySig'] = ks.iloc[0] if len(ks) else None
+    return table
+
+
 def _records_settings(name=None, params=(), inherit=('df',)):
     """
     Decorator for analysis methods: record `params` (as passed, or their
@@ -754,6 +780,61 @@ class ImportedPiece:
         self.analyses[memo_key] = result
         return result.copy()
 
+    @_records_settings('note_scaled', ('combine_unisons_choice', 'combine_rests_choice', 'include_rests'), inherit=())
+    def note_scaled(self,
+                    combine_unisons_choice=True,
+                    combine_rests_choice=False,
+                    include_rests=False,
+                    key_sig=False,
+                    include_final=False):
+        """
+        Count how often each pitch class occurs in the piece (summed across all
+        voices), with each count also scaled as a proportion of all notes.
+        Unlike `note_weights`, which weights pitch classes by duration, this
+        counts note attacks: a breve and a semiminim each count once.
+
+        Parameters
+        ----------
+        combine_unisons_choice : bool, optional (default True)
+            Passed to ImportedPiece.notes as `combineUnisons`: if True, repeated
+            notes on the same pitch are counted as one.
+        combine_rests_choice : bool, optional (default False)
+            Passed to ImportedPiece.notes as `combineRests`: if True,
+            consecutive rests are counted as one.
+        include_rests : bool, optional (default False)
+            Whether to count rests as a pitch class (labeled 'Rest'), or drop
+            them and scale proportions over sounding notes only.
+        key_sig : bool, optional (default False)
+            If True, add a 'KeySig' column with the piece's prevailing key
+            signature (music21 .sharps convention: 0 = none, -1 = one flat).
+        include_final : bool, optional (default False)
+            If True, add a 'Final' column with the piece's final (pitch class).
+
+        Returns
+        -------
+        pandas.DataFrame
+            One row per pitch class, in pitch-class order, with columns
+            'PitchClass' (music21 spelling, e.g. 'B-'), 'Count' (number of
+            notes), 'Scaled' (proportion of the total, 0 to 1), 'Composer',
+            'Title' (and 'Final'/'KeySig' if requested). Since the columns
+            match those of `note_weights`, this can also be passed to
+            `visualizations.radar_note_plot`.
+
+        Examples
+        --------
+        >>> counts = piece.note_scaled()
+        >>> radar_note_plot(counts)
+        """
+        memo_key = ('NoteScaled', combine_unisons_choice, combine_rests_choice,
+                    include_rests, key_sig, include_final)
+        if memo_key in self.analyses:
+            return self.analyses[memo_key].copy()
+        nr = self.notes(combineRests=combine_rests_choice, combineUnisons=combine_unisons_choice)
+        pcs = nr.stack().map(lambda v: extract_letter(v, include_rests=include_rests)).dropna()
+        counts = _pitch_class_table(self, pcs.value_counts(), include_rests, key_sig, include_final)
+        self.analyses[memo_key] = counts
+        return counts.copy()
+
     @_records_settings('note_weights', ('include_rests',), inherit=())
     def note_weights(self, include_rests=True, key_sig=False, include_final=False):
         """
@@ -766,18 +847,18 @@ class ImportedPiece:
             Whether to count rests as a pitch class (labeled 'Rest'), or drop
             them and scale proportions over sounding notes only.
         key_sig : bool, optional (default False)
-            If True, add a 'key_sig' column with the piece's prevailing key
+            If True, add a 'KeySig' column with the piece's prevailing key
             signature (music21 .sharps convention: 0 = none, -1 = one flat).
         include_final : bool, optional (default False)
-            If True, add a 'final' column with the piece's final (pitch class).
+            If True, add a 'Final' column with the piece's final (pitch class).
 
         Returns
         -------
         pandas.DataFrame
             One row per pitch class, in pitch-class order, with columns
-            'pitch_class' (music21 spelling, e.g. 'B-'), 'count' (summed
-            duration in quarter notes), 'scaled' (proportion of the total,
-            0 to 1), 'composer', 'title' (and 'final'/'key_sig' if requested).
+            'PitchClass' (music21 spelling, e.g. 'B-'), 'Count' (summed
+            duration in quarter notes), 'Scaled' (proportion of the total,
+            0 to 1), 'Composer', 'Title' (and 'Final'/'KeySig' if requested).
             Pass this to `visualizations.radar_note_plot`.
 
         Examples
@@ -788,31 +869,85 @@ class ImportedPiece:
         memo_key = ('NoteWeights', include_rests, key_sig, include_final)
         if memo_key in self.analyses:
             return self.analyses[memo_key].copy()
-        pc_order = pitch_class_order_with_rests if include_rests else pitch_class_order_no_rests
         nr = self.notes()
         # align each note with its own duration by (offset, voice)
         pairs = pd.concat([nr.stack(), self.durations(df=nr).stack()], axis=1,
                           keys=['note', 'dur']).dropna()
-        pairs['pitch_class'] = pairs['note'].map(lambda v: extract_letter(v, include_rests=include_rests))
-        pairs = pairs.dropna(subset=['pitch_class'])
-        weights = (pairs.groupby('pitch_class')['dur'].sum().astype(float)
-                        .reset_index().rename(columns={'dur': 'count'}))
-        total = weights['count'].sum()
-        weights['scaled'] = (weights['count'] / total).round(4) if total else 0.0
-        # pitch-class order, with any unexpected spellings kept at the end
-        rank = {pc: i for i, pc in enumerate(pc_order)}
-        weights = (weights.assign(_r=weights['pitch_class'].map(lambda p: rank.get(p, len(rank))))
-                          .sort_values(['_r', 'pitch_class']).drop(columns='_r')
-                          .reset_index(drop=True))
-        weights['composer'] = self.metadata['composer']
-        weights['title'] = self.metadata['title']
-        if include_final:
-            weights['final'] = extract_letter(self.final())
-        if key_sig:
-            ks = self.keySignatures().iloc[:, 0].dropna()
-            weights['key_sig'] = ks.iloc[0] if len(ks) else None
+        pairs['pc'] = pairs['note'].map(lambda v: extract_letter(v, include_rests=include_rests))
+        pairs = pairs.dropna(subset=['pc'])
+        durs = pairs.groupby('pc')['dur'].sum().astype(float)
+        weights = _pitch_class_table(self, durs, include_rests, key_sig, include_final)
         self.analyses[memo_key] = weights
         return weights.copy()
+
+    @_records_settings('note_durs', ('pitch_class', 'aggregate'), inherit=())
+    def note_durs(self, pitch_class=True, aggregate=False, key_sig=False, include_final=True):
+        """
+        List the duration of every note and rest in the piece, voice by voice,
+        or (with aggregate=True) the total duration of each pitch in each voice.
+
+        Parameters
+        ----------
+        pitch_class : bool, optional (default True)
+            If True, the 'Notes' column holds pitch classes (octave stripped
+            via extract_letter, e.g. 'B-'); if False, full note names with
+            octave (e.g. 'B-3'). Rests are labeled 'Rest' either way.
+        aggregate : bool, optional (default False)
+            If False, one row per note or rest, with 'Durs' giving that
+            event's duration. If True, one row per voice and pitch, with
+            'Durs' giving the total duration of that pitch in that voice.
+        key_sig : bool, optional (default False)
+            If True, add a 'KeySig' column with the piece's prevailing key
+            signature (music21 .sharps convention: 0 = none, -1 = one flat).
+        include_final : bool, optional (default True)
+            If True, add a 'Final' column with the piece's final (pitch class).
+
+        Returns
+        -------
+        pandas.DataFrame
+            Columns: Composer, Title, Date, Voice, Notes, Durs (in quarter
+            notes), plus 'Final' and/or 'KeySig' if requested. Voices are
+            numbered by staff position ('1' = highest), so results can be
+            compared across pieces. Same columns as `CorpusBase.note_durs`.
+
+        Examples
+        --------
+        >>> piece.note_durs(aggregate=True)
+        """
+        memo_key = ('NoteDurs', pitch_class, aggregate, key_sig, include_final)
+        if memo_key in self.analyses:
+            return self.analyses[memo_key].copy()
+        nr = self.notes()
+        notes = self.numberParts(nr)
+        durs = self.numberParts(self.durations(df=nr))
+        # align each note with its own duration by (offset, voice)
+        long = (pd.concat([notes.stack(), durs.stack()], axis=1, keys=['Notes', 'Durs'])
+                  .dropna().reset_index())
+        long = long.rename(columns={long.columns[1]: 'Voice'}).drop(columns=long.columns[0])
+        # voice by voice (score order), then in time order within each voice
+        voice_rank = {v: i for i, v in enumerate(notes.columns)}
+        long = (long.assign(_r=long['Voice'].map(voice_rank))
+                    .sort_values('_r', kind='stable').drop(columns='_r'))
+        if pitch_class:
+            long['Notes'] = long['Notes'].map(extract_letter)
+        long['Durs'] = long['Durs'].astype(float)
+        long.insert(0, 'Composer', self.metadata['composer'])
+        long.insert(1, 'Title', self.metadata['title'])
+        long.insert(2, 'Date', self.metadata.get('date'))
+        if include_final:
+            long['Final'] = extract_letter(self.final())
+        if key_sig:
+            ks = self.keySignatures().iloc[:, 0].dropna()
+            long['KeySig'] = ks.iloc[0] if len(ks) else None
+        if aggregate:
+            group_cols = [col for col in ['Composer', 'Title', 'Date', 'Voice', 'Notes', 'KeySig', 'Final']
+                          if col in long.columns]
+            # dropna=False: 'Date' is commonly None, and groupby drops all-NaN
+            # key rows by default, which would otherwise silently empty the result.
+            long = long.groupby(group_cols, as_index=False, dropna=False)['Durs'].sum()
+        long = long.reset_index(drop=True)
+        self.analyses[memo_key] = long
+        return long.copy()
 
     # the mel species method.  the various lists are imported from sorting_lists.py
 
@@ -5088,75 +5223,52 @@ class CorpusBase:
     def note_scaled(self, 
                     combine_unisons_choice=True, 
                     combine_rests_choice=False, 
+                    include_rests=False,
                     key_sig=False, 
                     include_final=False):
         """
-        Count occurrences of notes and rests in a corpus, including scaled (proportional) counts.
+        Count how often each pitch class occurs in each piece of a corpus
+        (summed across all voices), with each count also scaled as a
+        proportion of that piece's notes. Collects ImportedPiece.note_scaled
+        for every piece.
 
         Parameters
         ----------
-        combine_unisons_choice : bool
-            Passed to ImportedPiece.notes as `combineUnisons`.
-        combine_rests_choice : bool
-            Passed to ImportedPiece.notes as `combineRests`.
+        combine_unisons_choice : bool, optional (default True)
+            Passed to ImportedPiece.notes as `combineUnisons`: if True, repeated
+            notes on the same pitch are counted as one.
+        combine_rests_choice : bool, optional (default False)
+            Passed to ImportedPiece.notes as `combineRests`: if True,
+            consecutive rests are counted as one.
+        include_rests : bool, optional (default False)
+            Whether to count rests as a pitch class (labeled 'Rest'), or drop
+            them and scale proportions over sounding notes only.
         key_sig : bool, optional (default False)
             If True, add a 'KeySig' column giving each piece's prevailing key
-            signature (ImportedPiece.keySignatures(), music21 .sharps
-            convention), repeated on every row for that piece. Defaults to
-            False to keep existing output unchanged.
+            signature (music21 .sharps convention), repeated on every row for
+            that piece.
         include_final : bool, optional (default False)
-            If True, add a 'Final' column giving each piece's final tone (from
-            ImportedPiece.final()), repeated on every row for that piece.
-            Defaults to False to keep existing output unchanged.
+            If True, add a 'Final' column giving each piece's final as a pitch
+            class, repeated on every row for that piece.
 
         Returns
         -------
         pd.DataFrame
-            One row per (pitch/rest token, piece), with 'count' and
-            'scaled_count' columns plus Composer/Title (and Final/KeySig if requested).
+            One row per (PitchClass, piece), with 'Count' (number of notes),
+            'Scaled' (proportion of the piece's total), 'Composer', 'Title'
+            (and 'Final'/'KeySig' if requested). Same columns as
+            `note_weights`, so it can be passed to `visualizations.radar_note_plot`.
         """
-        func = ImportedPiece.notes  # <- NB there are no parentheses here
-        list_of_dfs = self.batch(func=func,
-                                  kwargs={'combineUnisons': combine_unisons_choice,
-                                          'combineRests': combine_rests_choice},
-                                  metadata=False)
-        func1 = ImportedPiece.numberParts
-        list_of_dfs = self.batch(func=func1,
-                                  kwargs={'df': list_of_dfs},
-                                  metadata=True)
-        finals = self.batch(func=ImportedPiece.final, metadata=False) if include_final else None
-        key_sigs = [self._prevailing_key_sig(score) for score in self.scores] if key_sig else None
-        final_list_dfs = []
-        for idx, df in enumerate(list_of_dfs):
-            # clean up
-            df = df.map(lambda x: '' if x == 'Rest' else x).fillna('')
-            df['1'] = df['1'].map(lambda x: x[:-1])
-            df['2'] = df['2'].map(lambda x: x[:-1])
-            df = df[df.index != '']
-
-            stacked_df = df.set_index(['Composer', 'Title', 'Date']).stack()
-            counted_notes = Counter(stacked_df)
-            first_key = next(iter(counted_notes))
-            counted_notes.pop(first_key)
-
-            total_n = sum(counted_notes.values())
-
-            counted_notes = pd.Series(counted_notes).to_frame('count').sort_index()
-            counted_notes['scaled'] = counted_notes['count'] / total_n
-            counted_notes['scaled'] = counted_notes['scaled'].round(2)
-            counted_notes.rename(columns={"count": "count", "scaled": "scaled_count"}, inplace=True)
-
-            counted_notes['Composer'] = df.iloc[0]['Composer']
-            counted_notes['Title'] = df.iloc[0]['Title']
-            if include_final:
-                counted_notes['Final'] = finals[idx]
-            if key_sig:
-                counted_notes['KeySig'] = key_sigs[idx]
-            counted_notes = counted_notes[counted_notes.index != '']
-            final_list_dfs.append(counted_notes)
-
-        corpus_notes_counts = pd.concat(final_list_dfs)
-        return corpus_notes_counts
+        list_of_dfs = self.batch(func=ImportedPiece.note_scaled,
+                                 kwargs={'combine_unisons_choice': combine_unisons_choice,
+                                         'combine_rests_choice': combine_rests_choice,
+                                         'include_rests': include_rests,
+                                         'key_sig': key_sig,
+                                         'include_final': include_final},
+                                 metadata=False)
+        if not list_of_dfs:
+            return pd.DataFrame(columns=['PitchClass', 'Count', 'Scaled', 'Composer', 'Title'])
+        return pd.concat(list_of_dfs, ignore_index=True)
 
     def note_durs(self,
                   pitch_class=True,
@@ -5164,8 +5276,8 @@ class CorpusBase:
                   key_sig=False,
                   include_final=True):
         """
-        Calculate durations of notes in a corpus.
-        Uses helper function extract_letter to extract the letter part of the note as pitch class (optional).
+        Calculate durations of notes in a corpus, by collecting
+        ImportedPiece.note_durs for every piece.
 
         Parameters
         ----------
@@ -5202,82 +5314,13 @@ class CorpusBase:
             settings should account for the resulting columns possibly being
             missing rather than assuming they are always present.
         """
-        func = ImportedPiece.notes  # <- NB there are no parentheses here
-        list_of_note_dfs = self.batch(func=func, metadata=True)
-        func_voices = ImportedPiece.numberParts
-        list_of_note_dfs = self.batch(func=func_voices,
-                                       metadata=False,
-                                       kwargs={'df': list_of_note_dfs})
-        func2 = ImportedPiece.durations  # <- NB there are no parentheses here
-        list_of_dur_dfs = self.batch(func=func2, metadata=False)
-        list_of_dur_dfs = self.batch(func=func_voices,
-                                      metadata=True,
-                                      kwargs={'df': list_of_dur_dfs})
-        if include_final:
-            func3 = ImportedPiece.final
-            list_of_finals = self.batch(func=func3, metadata=True)
-        else:
-            list_of_finals = [None] * len(self.scores)
-
-        if key_sig:
-            list_of_key_sigs = [self._prevailing_key_sig(score) for score in self.scores]
-        else:
-            list_of_key_sigs = [None] * len(self.scores)
-
-        zipped_dfs = zip(list_of_note_dfs, list_of_dur_dfs, list_of_finals, list_of_key_sigs)
-
-        note_dur_dfs = []
-        for a, b, c, ks in zipped_dfs:
-            id_columns = [col for col in a.columns if col not in ['1', '2', '3', '4', '5', '6', '7', '8']]
-            var_cols = [col for col in a.columns if col in ['1', '2', '3', '4', '5', '6', '7', '8']]
-
-            # Now melt the DataFrame
-            melted_notes = a.melt(
-                id_vars=id_columns,
-                value_vars=var_cols,
-                var_name='Voice',
-                value_name='Notes'
-            )
-            melted_durs = b.melt(
-                id_vars=id_columns,
-                value_vars=var_cols,
-                var_name='Voice',
-                value_name='Durs'
-            )
-
-            note_dur = pd.merge(melted_notes, melted_durs, left_index=True, right_index=True, suffixes=('', '_y'))
-            note_dur = note_dur.dropna(subset=['Notes', 'Durs'])
-
-            # option to extract pitch class
-            if pitch_class == True:
-                note_dur['Notes'] = note_dur['Notes'].apply(extract_letter)
-            else:
-                note_dur['Notes'] = note_dur['Notes']
-
-            if include_final:
-                # we always extract the letter from the final
-                note_dur['Final'] = c
-                note_dur['Final'] = note_dur['Final'].apply(extract_letter)
-
-            if key_sig:
-                note_dur['KeySig'] = ks
-
-            note_dur_final = note_dur
-
-            # Drop columns ending with _y
-            note_dur_final = note_dur_final.drop(columns=[col for col in note_dur.columns if col.endswith('_y')])
-            note_dur_final = note_dur_final.dropna(subset=['Notes', 'Durs'])
-            note_dur_final['Durs'] = note_dur_final['Durs'].map(float)
-            note_dur_dfs.append(note_dur_final)
-
-        corpus_note_durs = pd.concat(note_dur_dfs)
-        if aggregate:
-            group_cols = [col for col in ['Composer', 'Title', 'Date', 'Voice', 'Notes', 'KeySig', 'Final']
-                          if col in corpus_note_durs.columns]
-            # dropna=False: 'Date' is commonly None, and groupby drops all-NaN
-            # key rows by default, which would otherwise silently empty the result.
-            corpus_note_durs = corpus_note_durs.groupby(group_cols, as_index=False, dropna=False)['Durs'].sum()
-        return corpus_note_durs
+        list_of_dfs = self.batch(func=ImportedPiece.note_durs,
+                                 kwargs={'pitch_class': pitch_class, 'aggregate': aggregate,
+                                         'key_sig': key_sig, 'include_final': include_final},
+                                 metadata=False)
+        if not list_of_dfs:
+            return pd.DataFrame(columns=['Composer', 'Title', 'Date', 'Voice', 'Notes', 'Durs'])
+        return pd.concat(list_of_dfs, ignore_index=True)
 
     @_records_settings('voice_ranges', ('top_n', 'final', 'voices'), inherit=())
     def voice_ranges(self, top_n=7, final=None, voices=None):
@@ -5399,28 +5442,28 @@ class CorpusBase:
             Whether to include rests as a pitch class (labeled 'Rest') in the
             weighting, or drop them and scale proportions over sounding notes only.
         key_sig : bool, optional (default False)
-            If True, add a 'key_sig' column giving each piece's prevailing key
+            If True, add a 'KeySig' column giving each piece's prevailing key
             signature (ImportedPiece.keySignatures(), music21 .sharps
-            convention), repeated on every row for that piece. Defaults to
-            False to keep existing output unchanged.
+            convention), repeated on every row for that piece.
         include_final : bool, optional (default False)
-            If True, add a 'final' column giving each piece's final as a pitch
+            If True, add a 'Final' column giving each piece's final as a pitch
             class (e.g. 'G', matching voice_ranges and melodic_species), repeated
             on every row for that piece. Useful for grouping or filtering by final.
 
         Returns
         -------
         pd.DataFrame
-            One row per (pitch_class, piece), with 'count' (summed duration),
-            'scaled' (proportion of the piece's total), 'composer', 'title'
-            (and 'final'/'key_sig' if requested).
+            One row per (PitchClass, piece), with 'Count' (summed duration),
+            'Scaled' (proportion of the piece's total), 'Composer', 'Title'
+            (and 'Final'/'KeySig' if requested). Same columns as `note_scaled`.
+            Pass this to `visualizations.radar_note_plot`.
         """
         list_of_dfs = self.batch(func=ImportedPiece.note_weights,
                                  kwargs={'include_rests': include_rests, 'key_sig': key_sig,
                                          'include_final': include_final},
                                  metadata=False)
         if not list_of_dfs:
-            return pd.DataFrame(columns=['pitch_class', 'count', 'scaled', 'composer', 'title'])
+            return pd.DataFrame(columns=['PitchClass', 'Count', 'Scaled', 'Composer', 'Title'])
         return pd.concat(list_of_dfs, ignore_index=True)
 
     def mel(self, 
@@ -6055,7 +6098,7 @@ class CorpusBase:
         # these methods either have no part-name columns or number their own voices
         if number_parts and func.__name__ in ('cadences', 'presentationTypes', 'lowLine', 'highLine',
                                               'final', 'voice_ranges', 'melodic_species',
-                                              'note_weights'):
+                                              'note_weights', 'note_scaled', 'note_durs'):
             number_parts = False
         for i, score in enumerate(self.scores):
             if verbose:

@@ -1,3 +1,4 @@
+import pytest
 from .main_objs import *
 from .main_objs import _decode_score_bytes  # private, so not covered by *
 from .test_constants import *
@@ -86,7 +87,42 @@ def test_corpus_helpers_expose_basic_corpus_summary_methods():
 
     weights_df = corpus.note_weights(include_rests=True)
     assert isinstance(weights_df, pd.DataFrame)
-    assert {'pitch_class', 'scaled'}.issubset(weights_df.columns)
+    assert {'PitchClass', 'Count', 'Scaled', 'Composer', 'Title'}.issubset(weights_df.columns)
+
+    scaled_df = corpus.note_scaled(include_rests=True)
+    assert list(scaled_df.columns) == list(weights_df.columns)
+    # DummyPiece has one C4 and one rest
+    assert scaled_df.groupby('Title')['Count'].sum().tolist() == [2, 2]
+
+
+def test_note_scaled_counts_attacks_and_matches_note_weights_columns():
+    notes = pd.DataFrame({'1': ['C4', 'C5', 'D4', 'Rest'], '2': ['G3', None, 'C3', 'B-3']},
+                         index=[0.0, 4.0, 5.0, 6.0])
+    durs = pd.DataFrame({'1': [4.0, 1.0, 1.0, 2.0], '2': [5.0, None, 1.0, 2.0]},
+                        index=[0.0, 4.0, 5.0, 6.0])
+    piece = DummyPiece('Piece', 'Composer', notes_df=notes, durations_df=durs)
+
+    counts = ImportedPiece.note_scaled(piece, include_final=True)
+    # rests dropped by default; octaves stripped in every voice
+    assert counts['PitchClass'].tolist() == ['C', 'D', 'G', 'B-']
+    assert counts['Count'].tolist() == [3, 1, 1, 1]
+    assert counts['Scaled'].sum() == pytest.approx(1.0, abs=1e-3)
+    assert (counts['Final'] == 'C').all()
+
+    with_rests = ImportedPiece.note_scaled(piece, include_rests=True)
+    assert with_rests['PitchClass'].tolist()[-1] == 'Rest'
+
+    weights = ImportedPiece.note_weights(piece, include_rests=False, include_final=True)
+    assert list(weights.columns) == list(counts.columns)
+
+
+def test_radar_note_plot_accepts_note_scaled_and_legacy_columns():
+    from . import visualizations as viz
+    corpus = CorpusBase([DummyPiece('One', 'Composer A'), DummyPiece('Two', 'Composer B')])
+    fig = viz.radar_note_plot(corpus.note_scaled())
+    assert 'Number of Notes' in fig.layout.title.text
+    legacy = corpus.note_weights().rename(columns=str.lower).rename(columns={'pitchclass': 'pitch_class'})
+    viz.radar_note_plot(legacy, color_grouping='title')
 
 
 def test_corpus_tools_wrappers_delegate_to_corpus_base_methods():
@@ -108,6 +144,26 @@ def test_corpus_tools_wrappers_delegate_to_corpus_base_methods():
     direct_weights = get_test_corpus().note_weights(include_rests=True)
     wrapped_weights = corpus_tools.corpus_note_weights(get_test_corpus(), include_rests=True)
     pd.testing.assert_frame_equal(direct_weights, wrapped_weights)
+
+
+def test_note_durs_piece_and_corpus():
+    """Known totals from CRIM_Model_0001, and corpus.note_durs collects piece.note_durs."""
+    corpus = get_test_corpus()
+    piece = corpus.scores[0]
+
+    totals = piece.note_durs(aggregate=True)
+    top = totals[totals['Voice'] == '1'].set_index('Notes')['Durs']
+    assert top['A'] == 162.0 and top['B-'] == 117.0 and top['C'] == 123.0
+    assert (totals['Final'] == 'G').all()
+
+    events = piece.note_durs(pitch_class=False, include_final=False)
+    assert list(events.columns) == ['Composer', 'Title', 'Date', 'Voice', 'Notes', 'Durs']
+    # every event's duration adds up to the per-voice totals
+    assert events['Durs'].sum() == totals['Durs'].sum()
+
+    for kwargs in [{}, {'aggregate': True, 'key_sig': True}]:
+        expected = pd.concat([p.note_durs(**kwargs) for p in corpus.scores], ignore_index=True)
+        pd.testing.assert_frame_equal(corpus.note_durs(**kwargs), expected)
 
 
 def test_corpus_key_signatures_smoke():

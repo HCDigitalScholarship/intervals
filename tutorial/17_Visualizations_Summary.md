@@ -158,8 +158,10 @@ chart_title = "Distribution of Notes in " + md['composer'] + ", " + md['title']
 
 exclude_rests = True     # True to exclude rests, False to include rests
 
-# get the notes
+# get the notes and number parts
 nr = piece.notes()
+# option to number the parts instead of names
+# nr = piece.numberParts(nr)
 voices = nr.columns.to_list()
 
 # melt: every voice column becomes rows of (Voice, Pitch)
@@ -213,8 +215,11 @@ chart_title = "Distribution of Notes in " + md['composer'] + ", " + md['title']
 
 exclude_rests = True     # True to exclude rests, False to include rests
 
-# get the notes
+# get the notes and number the parts
 nr = piece.notes()
+
+# option to number the parts instead of names
+# nr = piece.numberParts(nr)
 voices = nr.columns.to_list()
 
 # melt: every voice column becomes rows of (Voice, Pitch)

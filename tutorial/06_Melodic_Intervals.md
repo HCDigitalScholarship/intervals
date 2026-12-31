@@ -263,9 +263,9 @@ corpus_mel = corpus.mel(kind_choice='d', compound_choice=True, directed_choice=T
 
 ## Charts with Melodic Intervals
 
-As we explain the [Visualizations_Summary](/tutorial/17_Visualizations_Summary.md), the **Plotly** library provides some powerful tools for displaying tabular data in various charts and plots.
+The charts below are **custom charts**: you build them yourself with [Plotly Express](https://plotly.com/python/plotly-express/) from the results of `melodic()`, rather than calling a ready-made function from the Intervals Viz Library. See [Custom Charts with Plotly Express](/tutorial/17_Visualizations_Summary.md#custom-charts-with-plotly-express) for the imports they need and how they differ from the viz library charts, and [Show and Save](/tutorial/17_Visualizations_Summary.md#show-and-save) for saving them.
 
-In these charts the intervals run from the largest descending interval, through the unison, to the largest ascending one.  The order comes from `sort_interval_values()` in `crim_intervals/sorting_lists.py`, which works for diatonic or quality intervals, simple or compound.  The colors are the shared CRIM palette, `viz.contrasting_colors`, so each voice looks the same here as in the other charts.  Both can be replaced with your own: pass any list of intervals as the order (to show only a subset, for example), or any list of colors.
+In these charts the intervals run from the largest descending interval, through the unison, to the largest ascending one.  The order comes from `sort_interval_values()` in `crim_intervals/sorting_lists.py`, which works for diatonic or quality intervals, simple or compound, and comes with `from crim_intervals import *`.  The colors are the shared CRIM palette, `viz.contrasting_colors`, so each voice looks the same here as in the other charts.  Both can be replaced with your own: pass any list of intervals as the order (to show only a subset, for example), or any list of colors.
 
 ### For a Single Piece
 
@@ -282,7 +282,6 @@ First with the voices as separate charts:
 ```python
 # assuming all the usual CRIM Intervals imports already done . . .
 import crim_intervals.visualizations as viz
-from crim_intervals.sorting_lists import sort_interval_values
 
 # import the piece
 url = 'https://crimproject.org/mei/CRIM_Model_0001.mei'
@@ -371,7 +370,6 @@ Or a combined chart with all voices stacked:
 ```python
 # assuming all the usual CRIM Intervals imports already done . . .
 import crim_intervals.visualizations as viz
-from crim_intervals.sorting_lists import sort_interval_values
 
 # import the piece
 url = 'https://crimproject.org/mei/CRIM_Model_0001.mei'
@@ -452,7 +450,6 @@ Here is how to do it:
 ```python
 # assuming all the usual CRIM Intervals imports already done . . .
 import crim_intervals.visualizations as viz
-from crim_intervals.sorting_lists import sort_interval_values
 
 remote_file_list  = ['https://crimproject.org/mei/CRIM_Model_0001.mei',
        'https://crimproject.org/mei/CRIM_Mass_0002_1.mei']

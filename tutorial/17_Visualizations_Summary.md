@@ -1,64 +1,63 @@
 # Visualizations with CRIM Intervals
 
 ## Table of Contents
-1. [Plotly Charts](#plotly-charts)
-2. [CRIM Plots with Altair](#crim-plots-with-altair)
-3. [Ready-Made Chart Functions](#ready-made-chart-functions)
-4. [Plotly Charts in Detail](#plotly-charts-in-detail)
-5. [Plotly Bar Charts](#plotly-bar-charts)
-6. [Bar Graphs of Notes in Each Voice](#bar-graphs-of-notes-in-each-voice)
-7. [Barcharts of Notes in Each Voice Stacked in One Chart](#barcharts-of-notes-in-each-voice-stacked-in-one-chart)
-8. [Barcharts of Notes in a Corpus](#barcharts-of-notes-in-a-corpus)
-9. [Bar Charts with Melodic and Harmonic Intervals](#bar-charts-with-melodic-and-harmonic-intervals)
-10. [NGram Heat Maps](#ngram-heat-maps)
-11. [Melody Families](#melody-families)
-12. [Cadence Radar Plots](#cadence-radar-plots)
-13. [Cadence Progress Plots](#cadence-progress-plots)
-14. [Cadence Bar Charts](#cadence-bar-charts)
-15. [Pitch Class Radar Plots](#pitch-class-radar-plots)
-16. [Voice Range Charts](#voice-range-charts)
-17. [Melodic Species Plots](#melodic-species-plots)
-18. [Sonority N-gram Progress Plots](#sonority-n-gram-progress-plots)
-19. [Networks](#networks)
-20. [Sections in this guide](#sections-in-this-guide)
+1. [Three Kinds of Visualization](#three-kinds-of-visualization)
+2. [Setting Up a Notebook](#setting-up-a-notebook)
+3. [The Intervals Viz Library](#the-intervals-viz-library)
+4. [Show and Save](#show-and-save)
+5. [Custom Charts with Plotly Express](#custom-charts-with-plotly-express)
+6. [Custom Plotly Bar Charts](#custom-plotly-bar-charts)
+7. [Custom Bar Graphs of Notes in Each Voice](#custom-bar-graphs-of-notes-in-each-voice)
+8. [Custom Barcharts of Notes in Each Voice Stacked in One Chart](#custom-barcharts-of-notes-in-each-voice-stacked-in-one-chart)
+9. [Custom Barcharts of Notes in a Corpus](#custom-barcharts-of-notes-in-a-corpus)
+10. [Custom Bar Charts with Melodic and Harmonic Intervals](#custom-bar-charts-with-melodic-and-harmonic-intervals)
+11. [NGram Heat Maps with the Intervals Viz Library](#ngram-heat-maps-with-the-intervals-viz-library)
+12. [Melody Families with a Built-in Piece Method](#melody-families-with-a-built-in-piece-method)
+13. [Cadence Radar Plots with the Intervals Viz Library](#cadence-radar-plots-with-the-intervals-viz-library)
+14. [Cadence Progress Plots with the Intervals Viz Library](#cadence-progress-plots-with-the-intervals-viz-library)
+15. [Cadence Bar Charts with the Intervals Viz Library](#cadence-bar-charts-with-the-intervals-viz-library)
+16. [Pitch Class Radar Plots with the Intervals Viz Library](#pitch-class-radar-plots-with-the-intervals-viz-library)
+17. [Voice Range Charts with the Intervals Viz Library](#voice-range-charts-with-the-intervals-viz-library)
+18. [Melodic Species Plots with the Intervals Viz Library](#melodic-species-plots-with-the-intervals-viz-library)
+19. [Sonority N-gram Progress Plots with the Intervals Viz Library](#sonority-n-gram-progress-plots-with-the-intervals-viz-library)
+20. [Networks (Separate Tutorial)](#networks-separate-tutorial)
+21. [Sections in this guide](#sections-in-this-guide)
 
-There are three different resources for creating various kinds of charts, plots, and networks with CRIM Intervals.  Unless otherwise noted, all the necessary libraries are already imported when you `import crim_intervals` and `from crim_intervals import *`.  We show the import statements below just to remind you!
+## Three Kinds of Visualization
 
-## Plotly Charts
+The charts in this guide are made in three different ways. Knowing which kind you are looking at tells you what to import and how much code to expect.
 
-Our main resource is the [Plotly Express](https://plotly.com/python/plotly-express/) library, which allows for interactive visualizations and more complex/powerful graphs with less code. . The Plotly Express documentation details the very wide range of bar charts, histograms, scatter plots, heat maps, polar (radar) figures you can create, and various ways of adding captions, legends, colors, etc.
+| Kind | How you make it | Examples in this guide |
+|---|---|---|
+| **Intervals Viz Library** | Call a ready-made `viz.` function on the result of a piece or corpus method. One line of code. | Cadence radar, progress and bar charts; pitch class radar plots; voice range charts; melodic species plots; sonority n-gram progress plots; n-gram heat maps |
+| **Custom charts** | Write your own [Plotly Express](https://plotly.com/python/plotly-express/) code, starting from a DataFrame that CRIM Intervals returns. This guide gives code to copy and adapt. | Bar charts of notes, melodic intervals and harmonic intervals; the cadence tone-and-type bubble chart |
+| **Built-in piece methods** | Call a method on the piece itself. It draws the chart for you. | Melody families (`piece.graphIntervalFamilies()`); the older `piece.cadenceRadarPlot()` and `piece.cadenceProgressPlot()` |
 
-The charts and plots produced with **Plotly** (and described below) include:
+Each section heading below says which kind of chart it covers: "with the Intervals Viz Library", "Custom", or "with a Built-in Piece Method".
 
-* **Bar Graphs and Histograms** (to show distribution or ranges of notes and melodic intervals, for example)
-* **Cadence Radar Plots** (circular grids that show the distribution of cadences in one or more pieces)
-* **Cadence Progress Plots** (showing the succession of cadences across one or more pieces)
-* **Cadence Bar Charts** (cadence types or tones, compared across pieces)
-* **Pitch Class Radar Plots** (how much of each piece is spent on each pitch class)
-* **Voice Range Charts** (horizontal bars that show the range of each voice in one or more pieces, for comparing modal types)
-* **Melodic Species Plots** (the octave species articulated by melodic leaps, alone or together with cadences)
-* **Sonority N-gram Progress Plots** (where each sequence of sonorities, with its bass motion, occurs and recurs across one or more pieces)
+[Networks](/tutorial/18_Network_Graphs.md) (made with NetworkX and Pyvis) are a separate topic, with their own tutorial.
 
-## CRIM Plots with Altair
+## Setting Up a Notebook
 
-The following methods have been developed especially for **CRIM Intervals**, and use the [Altair](https://altair-viz.github.io/) library.  Read more about the functions [here](https://github.com/HCDigitalScholarship/intervals/blob/main/crim_intervals/visualizations.py).  Since **Altair** is already imported as part of the **import crim_intervals.visualizations as viz** statement, you will not need to import that library separated for these methods:
-
-* **Ngram Heat Maps** (showing grams across one or more works, including comparison of shared ngrams)
-* **Melodic Families** (showing melodies as a branching series of intervallic steps)
-
-### Networks with NetworkX and Pyvis
-
-* [Networks](/tutorial/18_Network_Graphs.md) are a complex topic, and are covered in a separate tutorial.
-
-
-## Ready-Made Chart Functions
-
-CRIM Intervals includes functions that turn the results of a few common methods straight into a chart. Each one works with the result of a single piece **or** a whole corpus: run the method on `piece` or `corpus`, then pass the result to the chart function.
+Put these imports at the top of every notebook:
 
 ```python
 from crim_intervals import *
 import crim_intervals.visualizations as viz
+import plotly.express as px
+```
 
+* `from crim_intervals import *` loads `importScore`, `CorpusBase` and the piece methods. You need it for **all three** kinds of chart. It also loads the standard sorting orders and helpers from `crim_intervals/sorting_lists.py` (such as `pitch_order`, `sort_pitch_values()`, `sort_interval_values()` and `cadence_type_colors`), which the custom charts use to put pitches, intervals and cadences in the same order as the viz library.
+* `import crim_intervals.visualizations as viz` loads the **Intervals Viz Library**. Every function called as `viz.something(...)` needs this line. The custom charts below also use it, for the shared CRIM colors (`viz.contrasting_colors`).
+* `import plotly.express as px` is needed only for **custom charts**, which call `px.bar()`, `px.scatter()` and so on directly.
+
+The viz functions are also available without the `viz.` prefix after `from crim_intervals import *`. We use the prefix anyway: it shows at a glance which code comes from the library, and if you later import another module with a function of the same name, it can't silently replace these.
+
+## The Intervals Viz Library
+
+The library lives in [`crim_intervals/visualizations.py`](https://github.com/HCDigitalScholarship/intervals/blob/main/crim_intervals/visualizations.py). Each function takes the result of a common piece or corpus method and turns it straight into a chart. Run the method on `piece` (one work) or `corpus` (several works), then pass the result to the function:
+
+```python
 piece = importScore('https://crimproject.org/mei/CRIM_Model_0008.mei')
 corpus = CorpusBase(['https://crimproject.org/mei/CRIM_Model_0008.mei',
                      'https://crimproject.org/mei/CRIM_Mass_0005_1.mei',
@@ -67,6 +66,8 @@ corpus = CorpusBase(['https://crimproject.org/mei/CRIM_Model_0008.mei',
 viz.cadence_radar(piece.cadences())      # one piece
 viz.cadence_radar(corpus.cadences())     # a corpus: one polygon per piece
 ```
+
+Most of these functions draw with **Plotly** and return an interactive Plotly figure:
 
 | Chart function | Pass it the result of | What it shows |
 |---|---|---|
@@ -79,34 +80,36 @@ viz.cadence_radar(corpus.cadences())     # a corpus: one polygon per piece
 | `viz.plot_species_cadences` | `melodic_species()` **and** `cadences()` | Species and cadences on one timeline (a pair of panels per piece) |
 | `viz.sonority_ngram_progress` | `piece.sonority_ngrams()` / `corpus.sonority_ngrams()` | Where each sonority n-gram occurs and recurs |
 
+The n-gram heat maps draw with **Altair** instead (Altair is loaded along with `viz`, so you don't import it separately):
+
+| Chart function | Pass it the result of | What it shows |
+|---|---|---|
+| `viz.plot_ngrams_heatmap` | `piece.ngrams()` or `piece.entries()`, plus `piece.durations()` | Each n-gram, voice by voice, from the start to the end of the piece |
+
 Each chart's title names the piece (or says "Corpus"), and a smaller line beneath it lists the **settings** behind the chart: first those used to make the data (for example `all leaps` for `melodic_species(limit_to_entries=False)`, or `melodic: diatonic, directed, compound · n = 4` for n-grams), then the chart's own options (tone order, count filters, number of pieces, and so on). The data settings come from a note that CRIM Intervals attaches to each result; see [Which Settings Made This Result?](/tutorial/01_Introduction_and_Corpus.md#which-settings-made-this-result-get_settings) in the introduction. If you pass your own `chart_title`, the settings line is still added beneath it.
 
-All of them share the same colors (a piece has the same color in every chart, and each cadence type has the same color in every cadence chart) and return a Plotly figure:
+The Plotly charts all share the same colors: a piece has the same color in every chart, and each cadence type has the same color in every cadence chart.
+
+## Show and Save
+
+These tips apply to the Plotly figures from the viz library and to the custom Plotly charts:
 
 * In a notebook, a figure on the last line of a cell displays by itself; otherwise call `fig.show()`.
 * Save it with `fig.write_html('chart.html')` (interactive) or `fig.write_image('chart.png', scale=2)` (needs the `kaleido` package: `pip install kaleido==0.2.1`).
 * Adjust it like any Plotly figure, for example `fig.update_layout(title='My title', width=1200)`.
 
-These functions are also available without the `viz.` prefix after `from crim_intervals import *`. The prefix is safer: if you later import another module with a function of the same name, it can't silently replace these.
-
-
-
-## Plotly Charts in Detail
+## Custom Charts with Plotly Express
 ---
 
-The first step is always to import the relevant library (but this will already have been imported with `crim_intervals`:
+For anything the viz library doesn't cover, build the chart yourself with [Plotly Express](https://plotly.com/python/plotly-express/). Its documentation shows the very wide range of bar charts, histograms, scatter plots, heat maps and polar (radar) figures you can create, and the many ways of adding captions, legends and colors.
 
-```python
-import plotly.express as px
-```
+A custom chart normally takes three steps:
 
-From here you will normally:
+- Get a DataFrame from CRIM Intervals (such as `piece.notes()` or `piece.melodic()`), and reshape or count it with pandas.
+- Pass it to a Plotly Express function (such as `px.bar()`), with labels, colors and other options.
+- Show the figure with `fig.show()`, or save it (see [Show and Save](#show-and-save)).
 
-- Define a figure by passing a dataframe to a method (such as `fig = px.histogram(df_hist(df)`)
-- Specify special labels, formatting, legend, or other features
-- Show the figure with `fig.show()`, or specify a file name if you would prefer to save it.
-
-For example, the final fixgure update might include any of the following arguments.
+For example, the final step might use any of these arguments:
 
 <br>
 
@@ -120,17 +123,19 @@ fig = px.bar(melted_nr,
              width=1000,
              title="Chart of Notes")
 
-fig.show(legend=True)
+fig.show()
 ```
 <br>
 
+The custom charts in this guide borrow two things from CRIM Intervals so that they match the viz library: the standard orders for pitches and intervals (from `crim_intervals/sorting_lists.py`) and the shared color palette (`viz.contrasting_colors`). Both are loaded by the imports in [Setting Up a Notebook](#setting-up-a-notebook), so the examples below don't import them again.
 
-## Plotly Bar Charts
+
+## Custom Plotly Bar Charts
 
 Bar charts are used to display categorical data. They consist of vertical or horizontal bars that represent different categories and their corresponding values. Bar charts are excellent for comparing data across different categories.  Learn more at [Plotly Express](https://plotly.com/python/bar-charts/)
 
 
-## Bar Graphs of Notes in Each Voice
+## Custom Bar Graphs of Notes in Each Voice
 
 Here we show the counts of each pitch (including octave) in each voice of a given piece, sorted from lowest to highest.
 
@@ -147,7 +152,6 @@ The order comes from `crim_intervals/sorting_lists.py`, which holds the standard
 ```python
 # assuming all the usual CRIM Intervals imports already done . . .
 import crim_intervals.visualizations as viz
-from crim_intervals.sorting_lists import sort_pitch_values
 
 url = 'https://crimproject.org/mei/CRIM_Model_0001.mei'
 piece = importScore(url)
@@ -192,7 +196,7 @@ fig.show()
 
 
 
-## Barcharts of Notes in Each Voice Stacked in One Chart
+## Custom Barcharts of Notes in Each Voice Stacked in One Chart
 
 
 ![alt text](images/nr_chart_combined.png)
@@ -204,7 +208,6 @@ fig.show()
 ```python
 # assuming all the usual CRIM Intervals imports already done . . .
 import crim_intervals.visualizations as viz
-from crim_intervals.sorting_lists import sort_pitch_values
 
 url = 'https://crimproject.org/mei/CRIM_Model_0001.mei'
 piece = importScore(url)
@@ -249,7 +252,7 @@ fig.show()
 </Details>
 
 
-## Barcharts of Notes in a Corpus
+## Custom Barcharts of Notes in a Corpus
 
 with the `corpus.batch` methods, it is also possible to do same kind of thing for a collection of pieces.
 
@@ -265,7 +268,6 @@ with the `corpus.batch` methods, it is also possible to do same kind of thing fo
 ```python
 # assuming all the usual CRIM Intervals imports already done . . .
 import crim_intervals.visualizations as viz
-from crim_intervals.sorting_lists import sort_pitch_values
 
 # load corpus
 file_list = ['https://crimproject.org/mei/CRIM_Model_0001.mei', 'https://crimproject.org/mei/CRIM_Model_0008.mei']
@@ -313,7 +315,7 @@ fig.show()
 <br>
 
 
-## Bar Charts with Melodic and Harmonic Intervals
+## Custom Bar Charts with Melodic and Harmonic Intervals
 
 The two charts below are typical of what you can do with **Plotly** and the results of `melodic()` and `harmonic()`. In both, the intervals run from the largest descending (or voice-crossing) interval, through the unison, to the largest ascending one. That order comes from `sort_interval_values()` in `crim_intervals/sorting_lists.py`. The colors are the shared CRIM palette, `viz.contrasting_colors`.
 
@@ -334,7 +336,6 @@ Many variations are possible, for a single piece and for a whole corpus: separat
 ```python
 # assuming all the usual CRIM Intervals imports already done . . .
 import crim_intervals.visualizations as viz
-from crim_intervals.sorting_lists import sort_interval_values
 
 # import the piece
 url = 'https://crimproject.org/mei/CRIM_Model_0001.mei'
@@ -411,7 +412,6 @@ fig.show()
 ```python
 # assuming all the usual CRIM Intervals imports already done . . .
 import crim_intervals.visualizations as viz
-from crim_intervals.sorting_lists import sort_interval_values
 
 # import the piece
 url = 'https://crimproject.org/mei/CRIM_Model_0001.mei'
@@ -473,7 +473,7 @@ fig.show()
 <br>
 
 
-## NGram Heat Maps
+## NGram Heat Maps with the Intervals Viz Library
 
 ### Heat Map of Ngrams in One Piece
 
@@ -610,9 +610,14 @@ for movement in mass_movements:
 
 <br>
 
-## Melody Families
+## Melody Families with a Built-in Piece Method
 
-The **Melodic Interval Families** method allows you to chart the "progress" of one or more melodies (in one or more pieces).  The results are presented as a series of branching line charts:
+Melody families are drawn by a method on the piece itself, `piece.graphIntervalFamilies()`, rather than by the viz library. It charts the "progress" of one or more melodies, showing them as a series of branching line charts (drawn with matplotlib). `corpus.compareIntervalFamilies()` does the same for several pieces.
+
+```python
+piece = importScore('https://crimproject.org/mei/CRIM_Model_0008.mei')
+piece.graphIntervalFamilies()
+```
 
 <br>
 
@@ -621,10 +626,10 @@ The **Melodic Interval Families** method allows you to chart the "progress" of o
 
 <br>
 
-See more in the [Melodic Interval Families](/tutorial//14_Melodic_Interval_Families.md) tutorial.
+See more in the [Melodic Interval Families](/tutorial/14_Melodic_Interval_Families.md) tutorial.
 
 
-## Cadence Radar Plots
+## Cadence Radar Plots with the Intervals Viz Library
 
 Radar plots give a quick picture of the tonal 'footprint' of one or more pieces. Cadence tones are arranged around the circle, and the distance from the center shows what percentage of the piece's cadences fall on that tone. Pass the result of `piece.cadences()` or `corpus.cadences()` to `cadence_radar()`; a corpus gives one polygon per piece.
 
@@ -652,7 +657,7 @@ Options:
 
 The plots are interactive: hover to see the number of cadences, and click a piece in the legend to hide or show it.
 
-## Cadence Progress Plots
+## Cadence Progress Plots with the Intervals Viz Library
 
 These show the 'flow' of cadences through a piece: each dot is a cadence, placed by how far through the piece it falls (`Progress`, from 0 at the start to 1 at the end), with its tone on the vertical axis and its type shown by color. With a corpus, each piece gets its own row, since progress is measured within each piece.
 
@@ -669,7 +674,7 @@ viz.cadence_progress(corpus.cadences())
 
 Hover over a dot to see the measure and beat of that cadence.
 
-## Cadence Bar Charts
+## Cadence Bar Charts with the Intervals Viz Library
 
 `cadence_bar_chart()` compares cadence types (or tones) across pieces, one colored bar per piece. By default each bar shows the percentage of that piece's cadences, so long and short pieces can be compared fairly.
 
@@ -697,13 +702,13 @@ Options:
 
 Evaded and abandoned cadences have no final tone, so they are counted in the cadence-type chart but left out of the tone chart (a note says how many).
 
-### Something You Might Try: Cadence Tones and Types Together
+### Custom Chart to Try: Cadence Tones and Types Together
 
-The bar charts show types *or* tones. This chart shows both at once: one panel per piece, with a dot for each combination of tone and type, sized by its share of that piece's cadences. It is built directly with Plotly Express, so you can adapt it freely.
+The bar charts show types *or* tones. This chart shows both at once: one panel per piece, with a dot for each combination of tone and type, sized by its share of that piece's cadences. It is a custom chart, built directly with Plotly Express rather than the viz library, so you can adapt it freely.
 
 ```python
-import plotly.express as px
-from crim_intervals.sorting_lists import cadence_type_order, cadence_type_colors, cadence_tone_orders
+# cadence_type_order, cadence_type_colors and cadence_tone_orders come from sorting_lists.py,
+# loaded with `from crim_intervals import *`
 
 cadences = corpus.cadences().dropna(subset=['Tone'])
 tone_type = (cadences.groupby(['Title', 'Tone', 'CadType'])
@@ -732,7 +737,7 @@ fig.show()
 The older methods `piece.cadenceRadarPlot()`, `piece.cadenceProgressPlot()` and `corpus.compareCadenceProgressPlots()` are still available. See [11_Cadences](/tutorial/11_Cadences.md) to learn more about cadences.
 
 
-## Pitch Class Radar Plots
+## Pitch Class Radar Plots with the Intervals Viz Library
 
 How much of a piece is spent on each pitch class? `piece.note_weights()` adds up the duration of every note in every voice by pitch class (so C4 and C5 both count as C), and `radar_note_plot()` shows the result as a percentage of the piece's sounding time. Comparing pieces this way is a quick guide to their tonal emphasis and to which pitches are altered.
 
@@ -758,7 +763,7 @@ Options:
 * `limit_to_active=False`: show every pitch class in the ordering, even those that never occur.
 
 
-## Voice Range Charts
+## Voice Range Charts with the Intervals Viz Library
 
 Voice range charts show the range of each voice as a horizontal bar, one row per voice, for one piece or a whole corpus. They are a quick way to compare modal types: pieces with the same final but different voice ranges (for example, authentic and plagal) stand out clearly. When all the pieces in the chart share one final, dotted reference lines mark the significant pitches for that final.
 
@@ -769,7 +774,7 @@ Each range runs from the lowest to the highest of the voice's most prominent pit
 piece = importScore('https://crimproject.org/mei/CRIM_Mass_0005_1.mei')
 viz.voice_range_chart(piece.voice_ranges()).show()
 
-# a corpus, limited to the pieces on G
+# a corpus, limited to the pieces on C
 corpus = CorpusBase(['https://crimproject.org/mei/CRIM_Model_0008.mei',
                      'https://crimproject.org/mei/CRIM_Mass_0005_3.mei'])
 ranges = corpus.voice_ranges()
@@ -785,7 +790,7 @@ By default, models are listed first, then Mass movements in liturgical order. Fo
 See [13_Voice_Ranges_Melodic_Species](/tutorial/13_Voice_Ranges_Melodic_Species.md) to learn more.
 
 
-## Melodic Species Plots
+## Melodic Species Plots with the Intervals Viz Library
 
 `piece.melodic_species()` finds melodic fourths and fifths and labels the octave species each helps to articulate (for example, D up to A, or A down to D, both point to the DAD octave). `plot_species()` shows where in the piece each one occurs, colored by voice. By default only leaps that begin a phrase (after a rest) are found; `limit_to_entries=False` finds them all.
 
@@ -836,8 +841,10 @@ kyries = species['Title'].str.contains('Kyrie')
 viz.plot_species_cadences(species[kyries], cadences[cadences['Title'].str.contains('Kyrie')])
 ```
 
+See [13_Voice_Ranges_Melodic_Species](/tutorial/13_Voice_Ranges_Melodic_Species.md#charting-melodic-species-plot_species) to learn how the species are found, and for the other options.
 
-## Sonority N-gram Progress Plots
+
+## Sonority N-gram Progress Plots with the Intervals Viz Library
 
 Sonority n-grams are short sequences of sonorities (the intervals above the lowest voice at each moment), each paired with the melodic motion of the bass, for example `-M2_10/1_Held_9/1_Held_8/1_M2_10/1`. Because they ignore which voice sings what, they are good at finding **block repetitions**: passages that return, within a piece or across pieces, even when the voices are redistributed. `piece.sonority_ngrams()` and `corpus.sonority_ngrams()` find them (see [07_Harmonic_Intervals_Sonorities](/tutorial/07_Harmonic_Intervals_Sonorities.md#sonority-n-grams-with-the-bass-line)), and `sonority_ngram_progress()` shows where each one falls.
 
@@ -855,7 +862,7 @@ viz.sonority_ngram_progress(son)
 
 ![Sonority n-grams in one piece](images/vis_sonority_ngrams_piece.png)
 
-Most four-sonority n-grams occur only once, so a piece on its own is mostly one long climb; the returns are the few dots below it. To see only the recurring patterns, use `min_count=2`. With a corpus this shows the patterns that are **shared** among the pieces, colored by piece (here a model and two movements of the Mass based on it):
+Most four-sonority n-grams occur only once, so a piece on its own is mostly one long climb; the returns are the few dots below it. To see only the recurring patterns, use `min_count=2`. The count is the total across all the pieces you pass in, so with a corpus a pattern qualifies by recurring within one piece or by appearing in several. Each piece has its own color (here a model and two movements of the Mass based on it):
 
 ```python
 # a corpus
@@ -865,12 +872,12 @@ file_list = ['https://crimproject.org/mei/CRIM_Model_0019.mei',
              ]
 corpus = CorpusBase(file_list)
 son_cor = corpus.sonority_ngrams(ngram_length=3)
-viz.sonority_ngram_progress(son)
+viz.sonority_ngram_progress(son_cor)
 ```
 
 ![Sonority n-grams shared in a corpus](images/son_cor_plot.png)
 
-With `facet=True`, each piece gets its own panel, which makes it easier to compare where the same patterns fall in each one. Here we also report only those ngrams that appear *at least twice in each piece*, thus focussing on repetition both *within* and *among* pieces.
+With `facet=True`, each piece gets its own panel, which makes it easier to compare where the same patterns fall in each one. Here we also use `min_count=2`, so only patterns heard at least twice in all (within one piece or across pieces) are shown. To keep only the patterns that are actually **shared**, use `shared=True` (in at least two pieces) or `shared='all'` (in every piece) instead; see the options below.
 
 ```python
 file_list = ['https://crimproject.org/mei/CRIM_Model_0019.mei', 
@@ -879,8 +886,7 @@ file_list = ['https://crimproject.org/mei/CRIM_Model_0019.mei',
              ]
 corpus = CorpusBase(file_list)
 son_cor = corpus.sonority_ngrams(ngram_length=3)
-viz.sonority_ngram_progress(son)
-viz.sonority_ngram_progress(son, min_count=2, facet=True)
+viz.sonority_ngram_progress(son_cor, min_count=2, facet=True)
 ```
 
 ![Sonority n-grams shared in a corpus, one panel per piece](images/vis_sonority_ngrams_corpus_facet.png)
@@ -890,6 +896,8 @@ The title names the piece (or says "Corpus"), and the line beneath it repeats th
 Options:
 
 * `min_count`, `max_count`: keep only patterns whose total count (across all the pieces given) is in this range.
+* `shared`: keep only patterns found in several pieces: `True` (at least 2 pieces), `'all'` (every piece), or a number of pieces. Off (`False`) by default.
+* `min_per_piece`: a piece counts as having a pattern only if it occurs there at least this many times. With `shared='all', min_per_piece=2`, only patterns heard at least twice in **every** piece are kept; on its own, `min_per_piece=2` keeps patterns that recur within at least one piece.
 * `top_n=20`: keep only the 20 most frequent patterns.
 * `patterns=[...]`: plot only the patterns you list.
 * `order`: how the rows are stacked: `'first'` (default, order of first appearance), `'count'` (most frequent at the top), or `'alpha'`.
@@ -899,9 +907,7 @@ Options:
 Hover over a dot to see the n-gram, the piece, its measure and beat, and how many times the pattern occurs.
 
 
-## Networks
-
-# Networks:  Basic Concepts and Methods 
+## Networks (Separate Tutorial)
 
 In the field of data science, networks (also known as graphs) are powerful tools used to represent and study relationships between entities. A network is composed of **nodes** (also called vertices) and **edges** (also called links). Each node represents an entity, while each edge represents a relationship between two entities.
 

@@ -106,12 +106,14 @@ For more information about the `detailIndex` function, consult [the function's d
 
 Bar charts are used to display categorical data. They consist of vertical or horizontal bars that represent different categories and their corresponding values. Bar charts are excellent for comparing data across different categories.  Learn more at [Plotly Express](https://plotly.com/python/bar-charts/)
 
+The charts below are **custom charts**: you build them yourself with Plotly Express from the results of `notes()`, rather than calling a ready-made function from the Intervals Viz Library. See [Custom Charts with Plotly Express](/tutorial/17_Visualizations_Summary.md#custom-charts-with-plotly-express) for the imports they need and how they differ from the viz library charts, and [Show and Save](/tutorial/17_Visualizations_Summary.md#show-and-save) for saving them.
+
 
 ### Bar Graphs of Notes in Each Voice
 
 Here we show the counts of each pitch (including octave) in each voice of a given piece, sorted from lowest to highest.
 
-The order comes from `crim_intervals/sorting_lists.py`, which holds the standard orders used throughout CRIM Intervals: `pitch_order` (every pitch from C2 to C6, low to high), `recta_order` (the same, limited to musica recta), and pitch-class orders.  `sort_pitch_values()` puts any set of pitches in `pitch_order`.  The colors are the shared CRIM palette, `viz.contrasting_colors`, so each voice looks the same here as in the other charts.  Both can be replaced with your own: pass any list of pitches as the order (to show only a subset of pitches, for example), or any list of colors.
+The order comes from `crim_intervals/sorting_lists.py`, which holds the standard orders used throughout CRIM Intervals: `pitch_order` (every pitch from C2 to C6, low to high), `recta_order` (the same, limited to musica recta), and pitch-class orders.  `sort_pitch_values()` puts any set of pitches in `pitch_order`. These come with `from crim_intervals import *`, so you don't need to import them separately.  The colors are the shared CRIM palette, `viz.contrasting_colors`, so each voice looks the same here as in the other charts.  Both can be replaced with your own: pass any list of pitches as the order (to show only a subset of pitches, for example), or any list of colors.
 
 ![alt text](images/nr_chart_voices.png)
 
@@ -124,7 +126,6 @@ The order comes from `crim_intervals/sorting_lists.py`, which holds the standard
 ```python
 # assuming all the usual CRIM Intervals imports already done . . .
 import crim_intervals.visualizations as viz
-from crim_intervals.sorting_lists import sort_pitch_values
 
 url = 'https://crimproject.org/mei/CRIM_Model_0001.mei'
 piece = importScore(url)
@@ -179,7 +180,6 @@ fig.show()
 ```python
 # assuming all the usual CRIM Intervals imports already done . . .
 import crim_intervals.visualizations as viz
-from crim_intervals.sorting_lists import sort_pitch_values
 
 url = 'https://crimproject.org/mei/CRIM_Model_0001.mei'
 piece = importScore(url)
@@ -238,7 +238,7 @@ piece.note_weights(include_rests=True, key_sig=False, include_final=False)
 piece.note_durs(pitch_class=True, aggregate=False, key_sig=False, include_final=True)
 ```
 
-`note_scaled()` and `note_weights()` return the same columns: `PitchClass`, `Count`, `Scaled`, `Composer` and `Title`, plus `Final` and/or `KeySig` if you ask for them. The difference is in what is counted. In `note_scaled()`, each note counts once, however long it is. In `note_weights()`, each note counts by its duration, so a breve weighs four times as much as a minim. Both can be passed to `radar_note_plot()` (see [17_Visualizations_Summary](/tutorial/17_Visualizations_Summary.md)).
+`note_scaled()` and `note_weights()` return the same columns: `PitchClass`, `Count`, `Scaled`, `Composer` and `Title`, plus `Final` and/or `KeySig` if you ask for them. The difference is in what is counted. In `note_scaled()`, each note counts once, however long it is. In `note_weights()`, each note counts by its duration, so a breve weighs four times as much as a minim. Both can be passed to `viz.radar_note_plot()` from the Intervals Viz Library, which shows the share of each pitch class as a radar plot, one polygon per piece. See [Pitch Class Radar Plots](/tutorial/17_Visualizations_Summary.md#pitch-class-radar-plots-with-the-intervals-viz-library) for examples and options.
 
 Each of these has a corpus version with the same parameters and columns, as shown below.
 
@@ -305,7 +305,6 @@ Here we show various ways to make charts of notes in a corpus:
 ```python
 # assuming all the usual CRIM Intervals imports already done . . .
 import crim_intervals.visualizations as viz
-from crim_intervals.sorting_lists import sort_pitch_values
 
 # load corpus
 file_list = ['https://crimproject.org/mei/CRIM_Model_0001.mei', 'https://crimproject.org/mei/CRIM_Model_0008.mei']

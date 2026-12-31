@@ -8,9 +8,8 @@
 5. [Cadences in a Corpus](#cadences-in-a-corpus)
 6. [Summarizing and Grouping Cadence Results](#summarizing-and-grouping-cadence-results)
 7. [Cadence Results in Score with `verovioprintCadences`](#cadence-results-in-score-with-verovioprintcadences)
-8. [Cadence Radar Plots for One or Many Pieces: `piece.cadenceRadarPlot()` and `corpus.compareCadenceRadarPlots()`](#cadence-radar-plots-for-one-or-many-pieces--piececadenceradarplot-and-corpuscomparecadenceradarplots)
-9. [Cadence Progress Plots](#cadence-progress-plots)
-10. [Sections in this guide](#sections-in-this-guide)
+8. [Cadence Charts with the Intervals Viz Library](#cadence-charts-with-the-intervals-viz-library)
+9. [Sections in this guide](#sections-in-this-guide)
 
 ## The `piece.cadences()` Function in Brief
 
@@ -210,146 +209,73 @@ piece.verovioCadences(cadences_filtered)
 
 Note that pink warning messages that sometimes appear in Jupyter notebooks can be ignored!
 
-## Cadence Radar Plots for One or Many Pieces:  `piece.cadenceRadarPlot()` and `corpus.compareCadenceRadarPlots()` 
+## Cadence Charts with the Intervals Viz Library
 
-Radar plots a good way to provide insights about the tonal 'footprint' of one or more pieces. Information derived from the `piece.cadences()` is plotted as a circular graph:  cadence tones (and types, depending on the settings) are indicated at the perimeter. The count of cadences of each tone (or type) is then used as a scalar value (0 is the very center of the plot, with increasing numbers moving out from the center to indicate relative count and therefore weight). 
-
-The plots are interactive:
-
-* Hover to see count details for single piece plots
-* Click to include/exclude individual pieces in corpus comparison plots
-
-![cad_2.png](images%2Fcad_2.png)
-
-![cad_3.png](images%2Fcad_3.png)
-
-### Radar Plot Parameters In Brief
-
-#### For One Piece
-Parameters Overview:
-
-- **combinedType**: if set to True, the Cadences would be classified based on both their Type and Tone. If set to False, only Tone will be used. False by default
-- **sounding**: specify how many voices are sounding (optional). Takes an integer input. Set to None by default
-- **displayAll**: if set to True, the chart will display all pitches in the Default (Fifth) or Custom order
-- **customOrder**: the custom order parameter. Takes in a List of Strings (see below)
-- **renderer**: specify what renderer to be used for the plot (options include but are not limited to "svg", "iframe", "png", "notebook" etc)
-
-Typical use:
+The Intervals Viz Library turns the results of `piece.cadences()` or `corpus.cadences()` straight into charts. Pass a single piece's results for one chart, or a corpus's results to compare pieces. These need the viz library, so include this line with your other imports:
 
 ```python
-piece.cadenceRadarPlot(combinedType = False, displayAll = True, renderer = "iframe")
+import crim_intervals.visualizations as viz
 ```
 
-Default display order (could be modified for `customOrder`)
+The examples below are brief. See [17_Visualizations_Summary](/tutorial/17_Visualizations_Summary.md#the-intervals-viz-library) for all the options, for saving and adjusting the charts, and for more examples.
+
+### Cadence Radar Plots
+
+Radar plots show the tonal 'footprint' of one or more pieces. Cadence tones are arranged around the circle, and the distance from the center shows what percentage of each piece's cadences fall on that tone. A corpus gives one polygon per piece.
 
 ```python
-order_array = ["D", "A", "E", "B", "F#", "Db", "Ab", "Eb", "Bb", "F", "C", "G"]
+viz.cadence_radar(piece.cadences())
+
+corpus_cads = corpus.cadences()
+viz.cadence_radar(corpus_cads, tone_ordering='Fifths')
 ```
 
-Complete function with default settings:
+![Cadence radar for one piece](images/vis_cadence_radar_piece.png)
+
+![Cadence radar for a corpus](images/vis_cadence_radar_corpus.png)
+
+More options: [Cadence Radar Plots](/tutorial/17_Visualizations_Summary.md#cadence-radar-plots-with-the-intervals-viz-library).
+
+### Cadence Progress Plots
+
+Progress plots show the 'flow' of cadences through a piece. Each dot is a cadence, placed by how far through the piece it falls (from 0 at the start to 1 at the end), with its tone on the vertical axis and its type shown by color. With a corpus, each piece gets its own row.
 
 ```python
-piece.cadenceRadarPlot(combinedType = False, sounding = None, displayAll = True, customOrder = None, renderer = "iframe")
+viz.cadence_progress(piece.cadences())
+viz.cadence_progress(corpus.cadences())
 ```
 
+![Cadence progress in one piece](images/vis_cadence_progress_piece.png)
 
-#### For A Corpus of Pieces
+![Cadence progress in a corpus](images/vis_cadence_progress_corpus.png)
 
-Parameters Overview:
+More options: [Cadence Progress Plots](/tutorial/17_Visualizations_Summary.md#cadence-progress-plots-with-the-intervals-viz-library).
 
-- **combinedType**: if set to True, the Cadences would be classified based on both their Type and Tone. If set to False, only Tone will be used. False by default
-- **sounding**: specify how many voices are sounding (optional). Takes an integer input. Set to None by default
-- **displayAll**: if set to True, the chart will display all pitches in the Default (Fifth) or Custom order
-- **customOrder**: the custom order parameter. Takes in a List of Strings
-- **renderer**: specify what renderer to be used for the plot (options include but are not limited to "svg", "iframe", "png", "notebook" etc
+### Cadence Bar Charts
 
-Typical use:
+Bar charts compare cadence types (or tones) across pieces, with one colored bar per piece. Each bar shows the percentage of that piece's cadences, so long and short pieces can be compared fairly.
 
 ```python
-corpus.compareCadenceRadarPlots(combinedType = False, displayAll = True, renderer = "iframe")
+corpus_cads = corpus.cadences()
+viz.cadence_bar_chart(corpus_cads)              # cadence types
+viz.cadence_bar_chart(corpus_cads, by='Tone')   # cadence tones
 ```
 
+![Cadence types by piece](images/vis_cadence_bar_types.png)
 
-Complete default function code:
+![Cadence tones by piece](images/vis_cadence_bar_tones.png)
 
-```python
-corpus.compareCadenceRadarPlots(combinedType = False, sounding = None, displayAll = True, customOrder = None, renderer = "iframe")
-```
+More options: [Cadence Bar Charts](/tutorial/17_Visualizations_Summary.md#cadence-bar-charts-with-the-intervals-viz-library).
 
-Default display order (could be modified for `customOrder`)
+### More Cadence Charts
 
-```python
-order_array = ["D", "A", "E", "B", "F#", "Db", "Ab", "Eb", "Bb", "F", "C", "G"]
-```
+Tutorial 17 also shows:
 
+* [Melodic species and cadences on one timeline](/tutorial/17_Visualizations_Summary.md#species-and-cadences-together), with `viz.plot_species_cadences()`.
+* [A custom chart of cadence tones and types together](/tutorial/17_Visualizations_Summary.md#custom-chart-to-try-cadence-tones-and-types-together), built with Plotly Express.
 
-![cad_7.png](images%2Fcad_7.png)
+The older methods `piece.cadenceRadarPlot()`, `piece.cadenceProgressPlot()`, `corpus.compareCadenceRadarPlots()` and `corpus.compareCadenceProgressPlots()` still work, but the viz library charts above replace them.
 
-![cad_8.png](images%2Fcad_8.png)
-
-## Cadence Progress Plots 
-
-These are a way to see the 'flow' of cadences in one or more pieces:  `piece.cadenceProgressPlot()` and `corpus.compareCadenceProgressPlots()`
-
-#### For One Piece
-Parameters Overview:
-
-- **includeType**: if set to True, the Cadence markers would be set based on both their Type. If set to False, a universal (round) marker will be used
-- **cadTone**: specify the Tone of cadences to explore. Takes an String input. Set to None by default
-- **cadType**: specify the Type of cadences to explore. Takes an String input. Set to None by default
-- **customOrder**: specify a custom order to be used for the plot, as a dictionary: e.g. {"A":0, "B":1 ...}
-- **includeLegend**: flag to display legend; Default set to True
-- **renderer**: specify what renderer to be used for the plot (options include but are not limited to "svg", "iframe", "png", "notebook" etc)
-
-
-Typical use:
-
-```python
-piece.cadenceProgressPlot(includeType = True)
-```
-
-Complete function with defaults:
-
-```python
-piece.cadenceProgressPlot(includeType = False, cadTone = None, cadType = None, customOrder = None, includeLegend = True, renderer = "")
-```
-
-![cad_4.png](images%2Fcad_4.png)
-
-![cad_5.png](images%2Fcad_5.png)
-
-#### For A Corpus of Pieces
-
-Parameters Overview:
-
-- **includeType**: if set to True, the Cadence markers would be set based on both their Type. If set to False, a universal (round) marker will be used
-- **cadTone**: specify the Tone of cadences to explore. Takes an String input. Set to None by default
-- **cadType**: specify the Type of cadences to explore. Takes an String input. Set to None by default
-- **customOrder**: specify a custom order to be used for the plot (a dictionary: e.g. {"A":0, "B":1 ...}
-- **includeLegend**: flag to display legend; Default set to True
-
-Typical use:
-
-```python
-corpus.compareCadenceProgressPlots(includeType = True)
-```
-
-
-Complete function with defaults:
-
-```python
-corpus.compareCadenceProgressPlots(includeType = False, cadTone = None, cadType = None, includeLegend = True, customOrder = None, renderer = "")
-```
-
-Default order dictionary (could be modified for `customOrder`)
-
-```python
-order_dict = {"Eb":0, "Bb":1, "F":2, "C":3, "G":4, "D":5, "A":6, "E":7, "B":8, "F#":9, "C#":10, "Ab":11}
-```
-
-![cad_9.png](images%2Fcad_9.png)
-
-![cad_10.png](images%2Fcad_10.png)
 -----
 
 ## Sections in this guide

@@ -4,6 +4,26 @@ import re
 import numpy as np
 import pandas as pd
 
+# Names exported by `from crim_intervals import *` (and `from crim_intervals.sorting_lists import *`).
+# Add any new public order, dict or sorting helper here so notebooks can use it without a separate import.
+__all__ = [
+    # pitch and pitch-class orders
+    'pitch_order', 'recta_order',
+    'pitch_class_order', 'pitch_class_order_no_rests', 'pitch_class_order_with_rests',
+    'note_pitch_class_orders',
+    # interval orders
+    'interval_order_quality',
+    # melodic species
+    'species_four_five_dict', 'species_octave_dict', 'species_intervals_list', 'species_octave_order',
+    # cadences
+    'cadence_tone_orders', 'cadence_progress_tone_order', 'cadence_type_order', 'cadence_type_colors',
+    # display constants
+    'HIGHLIGHT_COLOR', 'REST_TOKENS',
+    # helpers
+    'standardize_note', 'extract_letter', 'tuple_to_list', 'tuple_to_string',
+    'sort_pitch_values', 'interval_sort_key', 'sort_interval_values',
+]
+
 # pitch order for sorting, including all chromatic alterations and octaves 2-6, but no double shartps or flats
 pitch_order = ['Rest','C2', 'D2', 'E-2', 'E2', 'F2', 'F#2', 'G-2', 'G2', 'G#2', 'A-2', 'A2', 'A#2','B-2', 'B2',
     'C3', 'C#3', 'D-3','D3', 'D#3', 'E-3','E3', 'F3', 'F#3', 'G-3',  'G3', 'G#3', 'A-3', 'A3', 'A#3', 'B-3','B3', 'B#3',

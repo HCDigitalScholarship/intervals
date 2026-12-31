@@ -149,13 +149,11 @@ Or sorted by the *counts in a particular voice* (here the NA's are filled with 0
 
 But it is also possible to *declare a sort order for the pitches* , then organize the entire data frame in that sequence. This will show the voice ranges of each part.
 
-The order is a list of the pitches in sequence.  CRIM Intervals provides standard lists in `crim_intervals/sorting_lists.py`; here we use `pitch_order`, which runs from low to high ('Rest' first, then C2 up to C6).  Note that music21 (and thus CRIM Intervals) represents B-flat as `B-`. C-sharp is `C#`.  Any list of pitches of your own would work the same way.
+The order is a list of the pitches in sequence.  CRIM Intervals provides standard lists in `crim_intervals/sorting_lists.py` (they come with `from crim_intervals import *`); here we use `pitch_order`, which runs from low to high ('Rest' first, then C2 up to C6).  Note that music21 (and thus CRIM Intervals) represents B-flat as `B-`. C-sharp is `C#`.  Any list of pitches of your own would work the same way.
 
 Create a dataframe corresponding to our piece, and sort it by pitches, as shown:
 
 ```python
-from crim_intervals.sorting_lists import pitch_order
-
 #find notes, fill NA's
 nr = piece.notes().fillna('-')
 
@@ -196,8 +194,6 @@ And so on, as above. Remember that it is also possible to specify various parame
 The same approach works for intervals.  `sorting_lists.py` provides `interval_order_quality` (simple quality intervals from -P8 to P8), and `sort_interval_values()`, which puts any set of intervals in order (largest descending, through the unison, to largest ascending), whether diatonic or quality, simple or compound.  Here we let it build the order from the intervals found in the piece, then sort the counts with it:
 
 ```python
-from crim_intervals.sorting_lists import sort_interval_values
-
 #df of melodic intervals, NA's filled
 mel = piece.melodic().fillna("-")
 

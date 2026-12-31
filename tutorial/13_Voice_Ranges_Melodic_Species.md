@@ -33,7 +33,7 @@ import crim_intervals.visualizations as viz
 import pandas as pd
 ```
 
-The chart functions are also available without the `viz.` prefix after `from crim_intervals import *`; see [17_Visualizations_Summary](/tutorial/17_Visualizations_Summary.md).
+The three chart functions (`voice_range_chart()`, `plot_species()` and `plot_species_cadences()`) come from the **Intervals Viz Library**, so they need the `import crim_intervals.visualizations as viz` line. They are also available without the `viz.` prefix after `from crim_intervals import *`; see [Setting Up a Notebook](/tutorial/17_Visualizations_Summary.md#setting-up-a-notebook).
 
 ## Voice Ranges in One Piece: `piece.voice_ranges()`
 
@@ -111,7 +111,7 @@ fig = viz.voice_range_chart(voice_ranges_df, final='G')
 fig.show()
 ```
 
-The function returns a Plotly figure, so you can display it with `.show()`, save it with `fig.write_html('voice_ranges.html')`, or change it further with the usual Plotly methods (see [17_Visualizations_Summary](/tutorial/17_Visualizations_Summary.md)). Hover over a bar to see its piece, voice and range.
+The function returns a Plotly figure, so you can display it with `.show()`, save it with `fig.write_html('voice_ranges.html')`, or change it further with the usual Plotly methods (see [Show and Save](/tutorial/17_Visualizations_Summary.md#show-and-save)). Hover over a bar to see its piece, voice and range.
 
 It works the same way for a single piece:
 

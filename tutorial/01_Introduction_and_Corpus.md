@@ -326,7 +326,7 @@ get_settings(pt)
 
 `get_settings(piece.cadences())` works the same way, and both `corpus.presentation_types()` and `corpus.cadences()` keep the settings too.
 
-The **charts** read this note: the line under each chart's title lists the settings that produced it (for example `melodic: diatonic, directed, compound · n = 4`), followed by the chart's own options. See [17_Visualizations_Summary](/tutorial/17_Visualizations_Summary.md#ready-made-chart-functions).
+The **charts** read this note: the line under each chart's title lists the settings that produced it (for example `melodic: diatonic, directed, compound · n = 4`), followed by the chart's own options. See [17_Visualizations_Summary](/tutorial/17_Visualizations_Summary.md#the-intervals-viz-library).
 
 Good to know:
 

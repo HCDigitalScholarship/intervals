@@ -280,9 +280,9 @@ viz.sonority_ngram_progress(son_cor)
 ![Sonority n-grams shared in a corpus](images/son_cor_plot.png)
 
 
-Note that you could also use `viz.sonority_ngram_progress(son_cor, min_count=2)` to see only the patterns that recur; with a corpus, these are the patterns **shared** among the pieces.
+Note that you could also use `viz.sonority_ngram_progress(son_cor, min_count=2)` to see only the patterns that recur. The count is the total across all the pieces you pass in, so a pattern can qualify by recurring within one piece or by appearing in several. To see only the patterns **shared** among the pieces, use `shared=True` (in at least two pieces) or `shared='all'` (in every piece).
 
-See [17_Visualizations_Summary](/tutorial/17_Visualizations_Summary.md#sonority-n-gram-progress-plots) for the other options and more examples.
+See [17_Visualizations_Summary](/tutorial/17_Visualizations_Summary.md#sonority-n-gram-progress-plots-with-the-intervals-viz-library) for the other options and more examples.
 
 
 ## Harmonic Intervals in a Corpus
@@ -323,9 +323,9 @@ corpus_har_ints
 
 ## Charts with Harmonic Intervals
 
-As we explain the [Visualizations_Summary](/tutorial/17_Visualizations_Summary.md), the **Plotly** library provides some powerful tools for displaying tabular data in various charts and plots.
+The charts below are **custom charts**: you build them yourself with [Plotly Express](https://plotly.com/python/plotly-express/) from the results of `harmonic()`, rather than calling a ready-made function from the Intervals Viz Library. See [Custom Charts with Plotly Express](/tutorial/17_Visualizations_Summary.md#custom-charts-with-plotly-express) for the imports they need and how they differ from the viz library charts, and [Show and Save](/tutorial/17_Visualizations_Summary.md#show-and-save) for saving them.
 
-In these charts the intervals run from the largest negative interval (where the voices cross), through the unison, to the largest positive one, including compound intervals such as tenths and twelfths.  The order comes from `sort_interval_values()` in `crim_intervals/sorting_lists.py`, which works for diatonic or quality intervals, simple or compound.  The colors are the shared CRIM palette, `viz.contrasting_colors`.  Both can be replaced with your own: pass any list of intervals as the order (to show only a subset, for example), or any list of colors.
+In these charts the intervals run from the largest negative interval (where the voices cross), through the unison, to the largest positive one, including compound intervals such as tenths and twelfths.  The order comes from `sort_interval_values()` in `crim_intervals/sorting_lists.py`, which works for diatonic or quality intervals, simple or compound, and comes with `from crim_intervals import *`.  The colors are the shared CRIM palette, `viz.contrasting_colors`.  Both can be replaced with your own: pass any list of intervals as the order (to show only a subset, for example), or any list of colors.
 
 ### For a Single Piece
 
@@ -344,7 +344,6 @@ In these charts the intervals run from the largest negative interval (where the 
 ```python
 # assuming all the usual CRIM Intervals imports already done . . .
 import crim_intervals.visualizations as viz
-from crim_intervals.sorting_lists import sort_interval_values
 
 # import the piece
 url = 'https://crimproject.org/mei/CRIM_Model_0001.mei'
@@ -425,7 +424,6 @@ Here we stack the pairs single stacked bar chart, with each voice pair as a sepa
 ```python
 # assuming all the usual CRIM Intervals imports already done . . .
 import crim_intervals.visualizations as viz
-from crim_intervals.sorting_lists import sort_interval_values
 
 # import the piece
 url = 'https://crimproject.org/mei/CRIM_Model_0001.mei'
@@ -504,7 +502,6 @@ Here is a chart for an entire corpus:
 ```python
 # assuming all the usual CRIM Intervals imports already done . . .
 import crim_intervals.visualizations as viz
-from crim_intervals.sorting_lists import sort_interval_values
 
 remote_file_list  = ['https://crimproject.org/mei/CRIM_Model_0001.mei',
        'https://crimproject.org/mei/CRIM_Mass_0002_1.mei']

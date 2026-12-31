@@ -1301,7 +1301,8 @@ def cadence_progress(cadences, chart_title=None):
 # sonority ngram progress viz
 def sonority_ngram_progress(son_ngrams, min_count=1, max_count=None, top_n=None,
                             patterns=None, order='first', facet=False, height=None,
-                            show_labels=None, chart_title=None):
+                            show_labels=None, chart_title=None, shared=False,
+                            min_per_piece=1):
     """
     Scatter plot of sonority n-grams across the course of a piece: Progress
     (0 = start, 1 = end) on the x axis, each n-gram pattern (Low_Sonority) on
@@ -1343,6 +1344,20 @@ def sonority_ngram_progress(son_ngrams, min_count=1, max_count=None, top_n=None,
         for 40 patterns or fewer; hover over a point to see its n-gram.
     chart_title : str, optional
         A default naming the piece (for a single piece) is used if omitted.
+    shared : bool, 'all' or int, optional (default False)
+        Keep only patterns found in several pieces:
+        False - no filter (the default).
+        True  - in at least 2 pieces.
+        'all' - in every piece given.
+        int   - in at least this many pieces.
+        Every occurrence of a pattern that qualifies is plotted, including those
+        in pieces that did not count toward the total.
+    min_per_piece : int, optional (default 1)
+        A piece counts as having a pattern only if the pattern occurs there at
+        least this many times. With shared='all' and min_per_piece=2, only
+        patterns heard at least twice in every piece are kept. With shared=False,
+        min_per_piece=2 keeps patterns that recur within at least one piece.
+        Applied after `patterns` and before the count filters.
 
     Returns
     -------
@@ -1354,6 +1369,8 @@ def sonority_ngram_progress(son_ngrams, min_count=1, max_count=None, top_n=None,
     >>> sonority_ngram_progress(son, min_count=3).show()
     >>> sonority_ngram_progress(son, top_n=20, order='count').show()
     >>> sonority_ngram_progress(son, min_count=2, facet=True).show()
+    >>> sonority_ngram_progress(son, shared=True).show()                      # in 2+ pieces
+    >>> sonority_ngram_progress(son, shared='all', min_per_piece=2).show()   # twice in every piece
     """
     missing = [c for c in ['Progress', 'Low_Sonority'] if c not in son_ngrams.columns]
     if missing:
@@ -1361,10 +1378,54 @@ def sonority_ngram_progress(son_ngrams, min_count=1, max_count=None, top_n=None,
                          "corpus.sonority_ngrams(include_progress=True)")
     if order not in ('first', 'count', 'alpha'):
         raise ValueError("order must be 'first', 'count' or 'alpha'")
+    if not (isinstance(shared, bool) or shared == 'all'
+            or (isinstance(shared, int) and shared >= 1)):
+        raise ValueError("shared must be False, True, 'all', or a whole number of pieces")
+    if not isinstance(min_per_piece, int) or isinstance(min_per_piece, bool) or min_per_piece < 1:
+        raise ValueError('min_per_piece must be a whole number, 1 or more')
     df = son_ngrams.dropna(subset=['Low_Sonority']).copy()   # never alter the caller's data
     df = df[df['Low_Sonority'].astype(str) != '']
     if patterns is not None:
         df = df[df['Low_Sonority'].isin(list(patterns))]
+
+    # piece vs corpus is judged from the input, not what survives the filters
+    n_input = son_ngrams['Title'].nunique() if 'Title' in son_ngrams.columns else 1
+
+    # sharing filter: how many pieces have each pattern at least min_per_piece times
+    if shared is False:
+        pieces_needed = 1
+    elif shared is True:
+        pieces_needed = 2
+    elif shared == 'all':
+        pieces_needed = n_input
+    else:
+        pieces_needed = shared
+    shared_txt = None
+    if shared is not False or min_per_piece > 1:
+        if 'Title' in df.columns:
+            per_piece = df.groupby(['Low_Sonority', 'Title']).size()
+        else:
+            per_piece = df.groupby('Low_Sonority').size()
+        if isinstance(per_piece.index, pd.MultiIndex):
+            n_pieces_with = (per_piece[per_piece >= min_per_piece]
+                             .reset_index().groupby('Low_Sonority').size())
+        else:
+            n_pieces_with = (per_piece >= min_per_piece).astype(int)
+        qualifying = n_pieces_with[n_pieces_with >= pieces_needed].index
+        per_txt = f' (≥ {min_per_piece} each)' if min_per_piece > 1 else ''
+        if shared == 'all' and n_input == 1:
+            shared_txt = f'≥ {min_per_piece} in the piece'
+        elif shared == 'all':
+            shared_txt = f'in all {n_input} pieces{per_txt}'
+        elif shared is False:
+            shared_txt = f'≥ {min_per_piece} in a piece'
+        else:
+            shared_txt = f'in ≥ {pieces_needed} pieces{per_txt}'
+        if len(qualifying) == 0:
+            raise ValueError(f'No sonority n-grams are found {shared_txt}'
+                             + (' (the data has only one piece)' if n_input == 1 and pieces_needed > 1 else '')
+                             + '.')
+        df = df[df['Low_Sonority'].isin(qualifying)]
 
     totals = df['Low_Sonority'].value_counts()
     keep = totals[totals >= min_count]
@@ -1412,8 +1473,6 @@ def sonority_ngram_progress(son_ngrams, min_count=1, max_count=None, top_n=None,
                     showticklabels=show_labels, showgrid=show_labels)
     fig.update_xaxes(range=[-0.02, 1.02])
 
-    # piece vs corpus is judged from the input, not what survives the filters
-    n_input = son_ngrams['Title'].nunique() if 'Title' in son_ngrams.columns else 1
     if chart_title is None:
         label = _single_piece_label(son_ngrams)
         chart_title = f'Sonority N-grams in {label}' if label else 'Sonority N-grams in Corpus'
@@ -1427,6 +1486,8 @@ def sonority_ngram_progress(son_ngrams, min_count=1, max_count=None, top_n=None,
         settings.append(f'top {top_n}')
     if patterns is not None:
         settings.append(f'{len(list(patterns))} selected patterns')
+    if shared_txt:
+        settings.append(shared_txt)
     settings.append(f'order: {order}')
     if n_input > 1:
         settings.append(f'{n_input} pieces')

@@ -4,4 +4,6 @@ from .main import *
 from .visualizations import *
 from .corpus_tools import *
 from .sorting_lists import *
-__version__ = "2.0.102"
+
+# set automatically by the release workflow; keep on its own line
+__version__ = "2.0.103"
